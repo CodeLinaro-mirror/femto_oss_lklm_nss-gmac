@@ -29,7 +29,11 @@
 #include <linux/phy.h>
 #include <linux/device.h>
 
+#if (NSS_GMAC_DT_SUPPORT == 1)
+#include <msm_nss_gmac.h>
+#else
 #include <mach/msm_nss_gmac.h>
+#endif
 
 #include <nss_gmac_dev.h>
 #include <nss_gmac_network_interface.h>

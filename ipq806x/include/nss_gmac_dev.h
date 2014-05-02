@@ -20,7 +20,11 @@
 #include <asm/cacheflush.h>
 #include <asm/io.h>
 
+#if (NSS_GMAC_DT_SUPPORT == 1)
+#include <msm_nss_gmac.h>
+#else
 #include <mach/msm_nss_gmac.h>
+#endif
 
 #include <nss_api_if.h>
 
@@ -203,6 +207,7 @@ typedef struct _nss_gmac_dev {
 	struct rtnl_link_stats64 stats;	/* statistics counters                  */
 	spinlock_t stats_lock;		/* Lock to retrieve stats atomically    */
 	spinlock_t slock;		/* Lock to protect datapath		*/
+	struct mutex link_mutex;	/* Lock to protect link status change	*/
 	uint32_t gmac_power_down;	/* indicate to ISR whether the
 					   interrupts occured in the process
 					   of powering down                     */
@@ -243,9 +248,13 @@ struct nss_gmac_global_ctx {
 	char *gmac_workqueue_name;
 	uint8_t *nss_base;		/* Base address of NSS GMACs'
 					   global interface registers		*/
+	uint32_t *tcsr_base;		/* Base address of tcsr registers	*/
 	uint32_t *qsgmii_base;
+	uint32_t *clk_ctl_base;		/* Base address of platform
+					   clock control registers */
 	spinlock_t reg_lock;	/* Lock to protect NSS register	*/
 	nss_gmac_dev *nss_gmac[NSS_MAX_GMACS];
+	bool common_init_done;			/* Flag to hold common init done state */
 };
 
 

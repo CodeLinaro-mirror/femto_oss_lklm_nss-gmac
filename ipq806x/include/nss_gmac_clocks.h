@@ -18,7 +18,9 @@
 #define __NSS_GMAC_CLOCKS_H
 
 #include <asm/io.h>
+#if (NSS_GMAC_DT_SUPPORT != 1)
 #include <mach/msm_iomap.h>
+#endif
 
 /* Peripheral clock registers. */
 #define NSS_ACC_REG				(0x28EC)

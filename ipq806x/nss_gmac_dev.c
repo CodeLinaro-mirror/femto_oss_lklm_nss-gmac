@@ -15,7 +15,10 @@
 
 #include <linux/mii.h>
 #include <linux/phy.h>
+
+#if (NSS_GMAC_DT_SUPPORT != 1)
 #include <mach/msm_iomap.h>
+#endif
 
 #include <nss_gmac_dev.h>
 #include <nss_gmac_network_interface.h>
