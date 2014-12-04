@@ -957,8 +957,23 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 	struct device_node *np = NULL;
 
 	if (ctx.common_init_done == false) {
+		nss_gmac_msg
+			("**********************************************************");
+		nss_gmac_msg("* Driver    :%s", nss_gmac_driver_string);
+		nss_gmac_msg("* Version   :%s", nss_gmac_driver_version);
+		nss_gmac_msg("* Copyright :%s", nss_gmac_copyright);
+		nss_gmac_msg
+			("**********************************************************");
+
+		ctx.gmac_workqueue = create_singlethread_workqueue(NSS_GMAC_WORKQUEUE_NAME);
+		if (!ctx.gmac_workqueue) {
+			nss_gmac_msg("%s: cannot create workqueue.\n", __FUNCTION__);
+			return -EFAULT;
+		}
+
 		ret = nss_gmac_do_common_init(pdev);
 		if (ret != 0) {
+			destroy_workqueue(ctx.gmac_workqueue);
 			return ret;
 		}
 	}
@@ -1366,37 +1381,6 @@ static struct platform_driver nss_gmac_drv = {
 		  },
 };
 
-
-/**
- * @brief Register Linux platform driver.
- * @return Returns 0 on success and -ve on failure.
- */
-int32_t __init nss_gmac_register_driver(void)
-{
-	ctx.common_init_done = false;
-
-	ctx.gmac_workqueue = create_singlethread_workqueue(NSS_GMAC_WORKQUEUE_NAME);
-	if (!ctx.gmac_workqueue) {
-		nss_gmac_msg("%s: cannot create workqueue.\n",
-			     __FUNCTION__);
-		goto link_state_wq_fail;
-	}
-
-	if (platform_driver_register(&nss_gmac_drv) != 0) {
-		nss_gmac_msg("platform drv reg failure\n");
-		goto drv_register_fail;
-	}
-
-	return 0;
-
-drv_register_fail:
-	destroy_workqueue(ctx.gmac_workqueue);
-
-link_state_wq_fail:
-	return -EIO;
-}
-
-
 /**
  * @brief De-register network interfaces.
  * @return void
@@ -1440,18 +1424,11 @@ void __exit nss_gmac_deregister_driver(void)
  */
 int __init nss_gmac_host_interface_init(void)
 {
-	nss_gmac_msg
-	    ("**********************************************************");
-	nss_gmac_msg("* Driver    :%s", nss_gmac_driver_string);
-	nss_gmac_msg("* Version   :%s", nss_gmac_driver_version);
-	nss_gmac_msg("* Copyright :%s", nss_gmac_copyright);
-	nss_gmac_msg
-	    ("**********************************************************");
-
-	/* Initialize the Network dependent services */
-	if (nss_gmac_register_driver() != 0) {
+	if (platform_driver_register(&nss_gmac_drv) != 0) {
+		nss_gmac_msg("platform drv reg failure\n");
 		return -EFAULT;
 	}
+	ctx.common_init_done = false;
 
 	return 0;
 }
