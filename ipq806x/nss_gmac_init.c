@@ -411,7 +411,6 @@ int32_t nss_gmac_common_init(struct nss_gmac_global_ctx *ctx)
 	nss_gmac_clear_reg_bits((uint32_t *)(ctx->clk_ctl_base), NSS_RESET_SPARE, LCKDT_RST_N_RESET);
 	nss_gmac_write_reg((uint32_t *)(ctx->qsgmii_base), PCS_CAL_LCKDT_CTL, PCS_LCKDT_RST);
 	nss_gmac_write_reg((uint32_t *)(ctx->clk_ctl_base), NSS_RESET_SPARE, 0x0);
-	nss_gmac_write_reg((ctx->tcsr_base), 0xc0, 0x0);
 
 	/*
 	 * Deaassert GMAC AHB reset
@@ -450,11 +449,6 @@ int32_t nss_gmac_common_init(struct nss_gmac_global_ctx *ctx)
 void nss_gmac_common_deinit(struct nss_gmac_global_ctx *ctx)
 {
 	nss_gmac_clear_all_regs((uint32_t *)ctx->nss_base);
-
-	if (ctx->tcsr_base) {
-		iounmap(ctx->tcsr_base);
-		ctx->tcsr_base = NULL;
-	}
 
 	if (ctx->qsgmii_base) {
 		iounmap(ctx->qsgmii_base);

@@ -248,7 +248,6 @@ struct nss_gmac_global_ctx {
 	char *gmac_workqueue_name;
 	uint8_t *nss_base;		/* Base address of NSS GMACs'
 					   global interface registers		*/
-	uint32_t *tcsr_base;		/* Base address of tcsr registers	*/
 	uint32_t *qsgmii_base;
 	uint32_t *clk_ctl_base;		/* Base address of platform
 					   clock control registers */
