@@ -21,9 +21,9 @@
  * Since the phy register mapping are standardised, the phy register map and the
  * bit definitions remain the same for other phy as well.
  * This also defines some of the Ethernet related parmeters.
- *  -----------------------------REVISION HISTORY------------------------------------
- * Qualcomm Atheros		   01/Mar/2013             	Modified for QCA NSS
- * Synopsys			   01/Aug/2007				Created
+ *  ---------------------------REVISION HISTORY---------------------------------
+ * Qualcomm Atheros		01/Mar/2013		Modified for QCA NSS
+ * Synopsys			01/Aug/2007			Created
  */
 
 #ifndef __NSS_GMAC_DEV_H__
@@ -97,11 +97,11 @@
 #define ATH_MMD_DEVADDR_3				3
 #define ATH_MMD_DEVADDR_7				7
 
-const static uint8_t nss_gmac_driver_string[] =
-    "NSS GMAC Driver for RTL v" NSS_GMAC_RTL_VER;
-const static uint8_t nss_gmac_driver_version[] = "1.0";
-const static uint8_t nss_gmac_copyright[] =
-    "Copyright (c) 2013 The Linux Foundation. All rights reserved.";
+static const uint8_t nss_gmac_driver_string[] =
+	"NSS GMAC Driver for RTL v" NSS_GMAC_RTL_VER;
+static const uint8_t nss_gmac_driver_version[] = "1.0";
+static const uint8_t nss_gmac_copyright[] =
+	"Copyright (c) 2013 The Linux Foundation. All rights reserved.";
 
 /**
  * @brief DMA Descriptor Structure
@@ -116,7 +116,7 @@ const static uint8_t nss_gmac_copyright[] =
  * In addition to this whenever extended status bit is set (RX DESC0 bit 0),
  * RX DESC4 contains the extended status information.
  */
-typedef struct DmaDescStruct {
+struct DmaDesc {
 	volatile uint32_t status;	/* Status                               */
 	volatile uint32_t length;	/* Buffer 1  and Buffer 2 length        */
 	volatile uint32_t buffer1;	/* Network Buffer 1 pointer (Dma-able)  */
@@ -130,7 +130,7 @@ typedef struct DmaDescStruct {
 					   bit timestamp value                  */
 	volatile uint32_t timestamphigh;	/* Higher 32 bits of the 64
 						   bit timestamp value          */
-} DmaDesc;
+};
 
 enum DescMode {
 	RINGMODE = 0x00000001,
@@ -143,7 +143,7 @@ struct nss_gmac_global_ctx;
 /**
  * @brief NSS GMAC device data
  */
-typedef struct _nss_gmac_dev {
+struct nss_gmac_dev {
 	uint32_t mac_base;	/* base address of MAC registers                */
 	uint32_t dma_base;	/* base address of DMA registers                */
 	uint32_t phy_base;	/* PHY device address on MII interface          */
@@ -160,10 +160,10 @@ typedef struct _nss_gmac_dev {
 				   either in ring or chain mode, this is
 				   used by the GMAC device                      */
 
-	DmaDesc *tx_desc;	/* start address of TX descriptors ring or
+	struct DmaDesc *tx_desc;	/* start address of TX descriptors ring or
 				   chain, this is used by the driver            */
 
-	DmaDesc *rx_desc;	/* start address of RX descriptors ring or
+	struct DmaDesc *rx_desc;	/* start address of RX descriptors ring or
 				   chain, this is used by the driver            */
 
 	uint32_t busy_tx_desc;	/* Number of Tx Descriptors owned by
@@ -190,13 +190,13 @@ typedef struct _nss_gmac_dev {
 				   with driver, given to DMA by
 				   nss_gmac_set_rx_qptr()                       */
 
-	DmaDesc *tx_busy_desc;	/* Tx Descriptor address corresponding
+	struct DmaDesc *tx_busy_desc;	/* Tx Descriptor address corresponding
 				   to the index TxBusy                          */
-	DmaDesc *tx_next_desc;	/* Tx Descriptor address corresponding
+	struct DmaDesc *tx_next_desc;	/* Tx Descriptor address corresponding
 				   to the index TxNext                          */
-	DmaDesc *rx_busy_desc;	/* Rx Descriptor address corresponding
+	struct DmaDesc *rx_busy_desc;	/* Rx Descriptor address corresponding
 				   to the index TxBusy                          */
-	DmaDesc *rx_next_desc;	/* Rx Descriptor address corresponding
+	struct DmaDesc *rx_next_desc;	/* Rx Descriptor address corresponding
 				   to the index RxNext                          */
 
 	/*
@@ -219,7 +219,7 @@ typedef struct _nss_gmac_dev {
 	struct net_device *netdev;
 	struct platform_device *pdev;
 	struct delayed_work gmacwork;
-	struct napi_struct *napi;
+	struct napi_struct napi;
 	struct rtnl_link_stats64 stats;	/* statistics counters                  */
 	spinlock_t stats_lock;		/* Lock to retrieve stats atomically    */
 	spinlock_t slock;		/* Lock to protect datapath		*/
@@ -232,12 +232,12 @@ typedef struct _nss_gmac_dev {
 	struct resource *memres;	/* memory resource                      */
 
 	void *data_plane_ctx;		/* context when NSS owns GMACs          */
-	struct phy_device *phydev;	/* Phy device 				*/
+	struct phy_device *phydev;	/* Phy device				*/
 	struct nss_gmac_stats nss_stats;/* Stats synced from NSS		*/
 	struct mii_bus *miibus;		/* MDIO bus associated with this GMAC	*/
 	struct nss_gmac_data_plane_ops *data_plane_ops;
 					/* ops to send messages to nss-drv	*/
-} nss_gmac_dev;
+};
 
 
 /**
@@ -268,7 +268,7 @@ struct nss_gmac_global_ctx {
 					   clock control registers */
 	spinlock_t reg_lock;	/* Lock to protect NSS register	*/
 	uint32_t socver;		/* SOC version				*/
-	nss_gmac_dev *nss_gmac[NSS_MAX_GMACS];
+	struct nss_gmac_dev *nss_gmac[NSS_MAX_GMACS];
 	bool common_init_done;			/* Flag to hold common init done state */
 };
 
@@ -848,17 +848,6 @@ enum DmaInterruptReg {
 	DmaIeTxCompleted = DmaIntTxCompleted,	/* Transmit completed enable            */
 };
 
-/* DmaMissedFr	= 0x,0020	CSR8 - Missed Frame & Buffer overflow Counter	*/
-enum DmaMissedFrReg {
-	DmaMissFrmCntMask = 0x0000FFFF,
-	DmaMissFrmCntShift = 0,
-	DmaMissFrmCntOvf = 0x00010000,
-	DmaOvfFrmCntMask = 0x0FFE0000,
-	DmaOvfFrmCntShift = 17,
-	DmaOvfFrmCntOvf = 0x10000000,
-};
-
-
 /* DmaAxiBusMod	= 0x,0028 */
 enum DmaAxiBusModeReg {
 	DmaEnLpi = 0x80000000,
@@ -899,25 +888,25 @@ Similarly
 DmaTxBaseAddr     = 0x0010,  CSR4 - Transmit Descriptor list base address
 DmaTxBaseAddr is the pointer to the first Rx Descriptors.
 The Descriptor format in Little endian with a 32 bit Data bus is as shown below.
-                  --------------------------------------------------------------------------
-    RDES0	  |OWN (31)| Status                                                        |
-		  --------------------------------------------------------------------------
-    RDES1	  | Ctrl | Res | Byte Count Buffer 2 | Ctrl | Res | Byte Count Buffer 1    |
-		  --------------------------------------------------------------------------
-    RDES2	  |  Buffer 1 Address                                                      |
-		  --------------------------------------------------------------------------
-    RDES3	  |  Buffer 2 Address / Next Descriptor Address                            |
-		  --------------------------------------------------------------------------
+		--------------------------------------------------------------------------
+    RDES0	|OWN (31)| Status							 |
+		--------------------------------------------------------------------------
+    RDES1	| Ctrl | Res | Byte Count Buffer 2 | Ctrl | Res | Byte Count Buffer 1    |
+		--------------------------------------------------------------------------
+    RDES2	|  Buffer 1 Address                                                      |
+		--------------------------------------------------------------------------
+    RDES3	|  Buffer 2 Address / Next Descriptor Address                            |
+		--------------------------------------------------------------------------
 
-                  --------------------------------------------------------------------------
-    TDES0	  |OWN (31)| Ctrl | Res | Ctrl | Res | Status                              |
-		  --------------------------------------------------------------------------
-    TDES1	  | Res | Byte Count Buffer 2 | Res |         Byte Count Buffer 1          |
-		  --------------------------------------------------------------------------
-    TDES2	  |  Buffer 1 Address                                                      |
-		  --------------------------------------------------------------------------
-    TDES3         |  Buffer 2 Address / Next Descriptor Address                            |
-		  --------------------------------------------------------------------------
+		--------------------------------------------------------------------------
+    TDES0	|OWN (31)| Ctrl | Res | Ctrl | Res | Status                              |
+		--------------------------------------------------------------------------
+    TDES1	| Res | Byte Count Buffer 2 | Res |         Byte Count Buffer 1          |
+		--------------------------------------------------------------------------
+    TDES2	|  Buffer 1 Address                                                      |
+		--------------------------------------------------------------------------
+    TDES3       |  Buffer 2 Address / Next Descriptor Address                            |
+		--------------------------------------------------------------------------
 
 */
 
@@ -1196,7 +1185,6 @@ enum InitialRegisters {
 	DmaIntDisable = 0,
 	DmaAxiBusModeVal = DmaAxiBlen16 | DmaRdOsrNumReqs8 | DmaWrOsrNumReqs8,
 };
-
 /**********************************************************
  * Mac Management Counters (MMC)
  **********************************************************/
@@ -1213,544 +1201,16 @@ enum mmc_enable {
 					   generated from tx counters   */
 };
 
-enum mmc_tx {
-	GmacMmcTxOctetCountGb = 0x0114,	/*Bytes Tx excl. of preamble and retried bytes     (Good or Bad)                        */
-	GmacMmcTxFrameCountGb = 0x0118,	/*Frames Tx excl. of retried frames                (Good or Bad)                        */
-	GmacMmcTxBcFramesG = 0x011C,	/*Broadcast Frames Tx                              (Good)                               */
-	GmacMmcTxMcFramesG = 0x0120,	/*Multicast Frames Tx                              (Good)                               */
-
-	GmacMmcTx64OctetsGb = 0x0124,	/*Tx with len 64 bytes excl. of pre and retried    (Good or Bad)                        */
-	GmacMmcTx65To127OctetsGb = 0x0128,	/*Tx with len >64 bytes <=127 excl. of pre and retried    (Good or Bad)                 */
-	GmacMmcTx128To255OctetsGb = 0x012C,	/*Tx with len >128 bytes <=255 excl. of pre and retried   (Good or Bad)                 */
-	GmacMmcTx256To511OctetsGb = 0x0130,	/*Tx with len >256 bytes <=511 excl. of pre and retried   (Good or Bad)                 */
-	GmacMmcTx512To1023OctetsGb = 0x0134,	/*Tx with len >512 bytes <=1023 excl. of pre and retried  (Good or Bad)                 */
-	GmacMmcTx1024ToMaxOctetsGb = 0x0138,	/*Tx with len >1024 bytes <=MaxSize excl. of pre and retried (Good or Bad)              */
-
-	GmacMmcTxUcFramesGb = 0x013C,	/*Unicast Frames Tx                                      (Good or Bad)                  */
-	GmacMmcTxMcFramesGb = 0x0140,	/*Multicast Frames Tx                              (Good and Bad)                       */
-	GmacMmcTxBcFramesGb = 0x0144,	/*Broadcast Frames Tx                              (Good and Bad)                       */
-	GmacMmcTxUnderFlowError = 0x0148,	/*Frames aborted due to Underflow error                                                 */
-	GmacMmcTxSingleColG = 0x014C,	/*Successfully Tx Frames after singel collision in Half duplex mode                     */
-	GmacMmcTxMultiColG = 0x0150,	/*Successfully Tx Frames after more than singel collision in Half duplex mode           */
-	GmacMmcTxDeferred = 0x0154,	/*Successfully Tx Frames after a deferral in Half duplex mode                           */
-	GmacMmcTxLateCol = 0x0158,	/*Frames aborted due to late collision error                                            */
-	GmacMmcTxExessCol = 0x015C,	/*Frames aborted due to excessive (16) collision errors                                 */
-	GmacMmcTxCarrierError = 0x0160,	/*Frames aborted due to carrier sense error (No carrier or Loss of carrier)             */
-	GmacMmcTxOctetCountG = 0x0164,	/*Bytes Tx excl. of preamble and retried bytes     (Good)                               */
-	GmacMmcTxFrameCountG = 0x0168,	/*Frames Tx                                        (Good)                               */
-	GmacMmcTxExessDef = 0x016C,	/*Frames aborted due to excessive deferral errors (deferred for more than 2 max-sized frame times) */
-
-	GmacMmcTxPauseFrames = 0x0170,	/*Number of good pause frames Tx.                                                       */
-	GmacMmcTxVlanFramesG = 0x0174,	/*Number of good Vlan frames Tx excl. retried frames                                    */
-};
-enum mmc_rx {
-	GmacMmcRxFrameCountGb = 0x0180,	/*Frames Rx                                        (Good or Bad)                        */
-	GmacMmcRxOctetCountGb = 0x0184,	/*Bytes Rx excl. of preamble and retried bytes     (Good or Bad)                        */
-	GmacMmcRxOctetCountG = 0x0188,	/*Bytes Rx excl. of preamble and retried bytes     (Good)                               */
-	GmacMmcRxBcFramesG = 0x018C,	/*Broadcast Frames Rx                              (Good)                               */
-	GmacMmcRxMcFramesG = 0x0190,	/*Multicast Frames Rx                              (Good)                               */
-
-	GmacMmcRxCrcError = 0x0194,	/*Number of frames received with CRC error                                              */
-	GmacMmcRxAlignError = 0x0198,	/*Number of frames received with alignment (dribble) error. Only in 10/100mode          */
-	GmacMmcRxRuntError = 0x019C,	/*Number of frames received with runt (<64 bytes and CRC error) error                   */
-	GmacMmcRxJabberError = 0x01A0,	/*Number of frames rx with jabber (>1518/1522 or >9018/9022 and CRC)                    */
-	GmacMmcRxUnderSizeG = 0x01A4,	/*Number of frames received with <64 bytes without any error                            */
-	GmacMmcRxOverSizeG = 0x01A8,	/*Number of frames received with >1518/1522 bytes without any error                     */
-
-	GmacMmcRx64OctetsGb = 0x01AC,	/*Rx with len 64 bytes excl. of pre and retried    (Good or Bad)                        */
-	GmacMmcRx65To127OctetsGb = 0x01B0,	/*Rx with len >64 bytes <=127 excl. of pre and retried    (Good or Bad)                 */
-	GmacMmcRx128To255OctetsGb = 0x01B4,	/*Rx with len >128 bytes <=255 excl. of pre and retried   (Good or Bad)                 */
-	GmacMmcRx256To511OctetsGb = 0x01B8,	/*Rx with len >256 bytes <=511 excl. of pre and retried   (Good or Bad)                 */
-	GmacMmcRx512To1023OctetsGb = 0x01BC,	/*Rx with len >512 bytes <=1023 excl. of pre and retried  (Good or Bad)                 */
-	GmacMmcRx1024ToMaxOctetsGb = 0x01C0,	/*Rx with len >1024 bytes <=MaxSize excl. of pre and retried (Good or Bad)              */
-
-	GmacMmcRxUcFramesG = 0x01C4,	/*Unicast Frames Rx                                      (Good)                         */
-	GmacMmcRxLengthError = 0x01C8,	/*Number of frames received with Length type field != frame size                        */
-	GmacMmcRxOutOfRangeType = 0x01CC,	/*Number of frames received with length field != valid frame size                       */
-
-	GmacMmcRxPauseFrames = 0x01D0,	/*Number of good pause frames Rx.                                                       */
-	GmacMmcRxFifoOverFlow = 0x01D4,	/*Number of missed rx frames due to FIFO overflow                                       */
-	GmacMmcRxVlanFramesGb = 0x01D8,	/*Number of good Vlan frames Rx                                                         */
-
-	GmacMmcRxWatchdobError = 0x01DC,	/*Number of frames rx with error due to watchdog timeout error                          */
-};
 enum mmc_ip_related {
-	GmacMmcRxIpcIntrMask = 0x0200,	/*Maintains the mask for interrupt generated from rx IPC statistic counters             */
-	GmacMmcRxIpcIntr = 0x0208,	/*Maintains the interrupt that rx IPC statistic counters generate                       */
-
-	GmacMmcRxIpV4FramesG = 0x0210,	/*Good IPV4 datagrams received                                                          */
-	GmacMmcRxIpV4HdrErrFrames = 0x0214,	/*Number of IPV4 datagrams received with header errors                                  */
-	GmacMmcRxIpV4NoPayFrames = 0x0218,	/*Number of IPV4 datagrams received which didnot have TCP/UDP/ICMP payload              */
-	GmacMmcRxIpV4FragFrames = 0x021C,	/*Number of IPV4 datagrams received with fragmentation                                  */
-	GmacMmcRxIpV4UdpChkDsblFrames = 0x0220,	/*Number of IPV4 datagrams received that had a UDP payload checksum disabled            */
-
-	GmacMmcRxIpV6FramesG = 0x0224,	/*Good IPV6 datagrams received                                                          */
-	GmacMmcRxIpV6HdrErrFrames = 0x0228,	/*Number of IPV6 datagrams received with header errors                                  */
-	GmacMmcRxIpV6NoPayFrames = 0x022C,	/*Number of IPV6 datagrams received which didnot have TCP/UDP/ICMP payload              */
-
-	GmacMmcRxUdpFramesG = 0x0230,	/*Number of good IP datagrams with good UDP payload                                     */
-	GmacMmcRxUdpErrorFrames = 0x0234,	/*Number of good IP datagrams with UDP payload having checksum error                    */
-
-	GmacMmcRxTcpFramesG = 0x0238,	/*Number of good IP datagrams with good TDP payload                                     */
-	GmacMmcRxTcpErrorFrames = 0x023C,	/*Number of good IP datagrams with TCP payload having checksum error                    */
-
-	GmacMmcRxIcmpFramesG = 0x0240,	/*Number of good IP datagrams with good Icmp payload                                    */
-	GmacMmcRxIcmpErrorFrames = 0x0244,	/*Number of good IP datagrams with Icmp payload having checksum error                   */
-
-	GmacMmcRxIpV4OctetsG = 0x0250,	/*Good IPV4 datagrams received excl. Ethernet hdr,FCS,Pad,Ip Pad bytes                  */
-	GmacMmcRxIpV4HdrErrorOctets = 0x0254,	/*Number of bytes in IPV4 datagram with header errors                                   */
-	GmacMmcRxIpV4NoPayOctets = 0x0258,	/*Number of bytes in IPV4 datagram with no TCP/UDP/ICMP payload                         */
-	GmacMmcRxIpV4FragOctets = 0x025C,	/*Number of bytes received in fragmented IPV4 datagrams                                 */
-	GmacMmcRxIpV4UdpChkDsblOctets = 0x0260,	/*Number of bytes received in UDP segment that had UDP checksum disabled                */
-
-	GmacMmcRxIpV6OctetsG = 0x0264,	/*Good IPV6 datagrams received excl. Ethernet hdr,FCS,Pad,Ip Pad bytes                  */
-	GmacMmcRxIpV6HdrErrorOctets = 0x0268,	/*Number of bytes in IPV6 datagram with header errors                                   */
-	GmacMmcRxIpV6NoPayOctets = 0x026C,	/*Number of bytes in IPV6 datagram with no TCP/UDP/ICMP payload                         */
-
-	GmacMmcRxUdpOctetsG = 0x0270,	/*Number of bytes in IP datagrams with good UDP payload                                 */
-	GmacMmcRxUdpErrorOctets = 0x0274,	/*Number of bytes in IP datagrams with UDP payload having checksum error                */
-
-	GmacMmcRxTcpOctetsG = 0x0278,	/*Number of bytes in IP datagrams with good TDP payload                                 */
-	GmacMmcRxTcpErrorOctets = 0x027C,	/*Number of bytes in IP datagrams with TCP payload having checksum error                */
-
-	GmacMmcRxIcmpOctetsG = 0x0280,	/*Number of bytes in IP datagrams with good Icmp payload                                */
-	GmacMmcRxIcmpErrorOctets = 0x0284,	/*Number of bytes in IP datagrams with Icmp payload having checksum error               */
+	GmacMmcRxIpcIntrMask = 0x0200,
+/*Maintains the mask for interrupt generated from rx IPC statistic counters   */
 };
-
-enum MMC_CNTRL_REG_BIT_DESCRIPTIONS {
-	GmacMmcCounterFreeze = 0x00000008,	/* when set MMC counters freeze to current value                                */
-	GmacMmcCounterResetOnRead = 0x00000004,	/* when set MMC counters will be reset to 0 after read                          */
-	GmacMmcCounterStopRollover = 0x00000002,	/* when set counters will not rollover after max value                          */
-	GmacMmcCounterReset = 0x00000001,	/* when set all counters wil be reset (automatically cleared after 1 clk)       */
-};
-
-enum mmc_rx_intr_mask_and_status_bit_descriptions {
-	GmacMmcRxWDInt = 0x00800000,	/* set when rxwatchdog error reaches half of max value                          */
-	GmacMmcRxVlanInt = 0x00400000,	/* set when GmacMmcRxVlanFramesGb counter reaches half of max value             */
-	GmacMmcRxFifoOverFlowInt = 0x00200000,	/* set when GmacMmcRxFifoOverFlow counter reaches half of max value             */
-	GmacMmcRxPauseFrameInt = 0x00100000,	/* set when GmacMmcRxPauseFrames counter reaches half of max value              */
-	GmacMmcRxOutOfRangeInt = 0x00080000,	/* set when GmacMmcRxOutOfRangeType counter reaches half of max value           */
-	GmacMmcRxLengthErrorInt = 0x00040000,	/* set when GmacMmcRxLengthError counter reaches half of max value              */
-	GmacMmcRxUcFramesInt = 0x00020000,	/* set when GmacMmcRxUcFramesG counter reaches half of max value                */
-	GmacMmcRx1024OctInt = 0x00010000,	/* set when GmacMmcRx1024ToMaxOctetsGb counter reaches half of max value        */
-	GmacMmcRx512OctInt = 0x00008000,	/* set when GmacMmcRx512To1023OctetsGb counter reaches half of max value        */
-	GmacMmcRx256OctInt = 0x00004000,	/* set when GmacMmcRx256To511OctetsGb counter reaches half of max value         */
-	GmacMmcRx128OctInt = 0x00002000,	/* set when GmacMmcRx128To255OctetsGb counter reaches half of max value         */
-	GmacMmcRx65OctInt = 0x00001000,	/* set when GmacMmcRx65To127OctetsG counter reaches half of max value           */
-	GmacMmcRx64OctInt = 0x00000800,	/* set when GmacMmcRx64OctetsGb counter reaches half of max value               */
-	GmacMmcRxOverSizeInt = 0x00000400,	/* set when GmacMmcRxOverSizeG counter reaches half of max value                */
-	GmacMmcRxUnderSizeInt = 0x00000200,	/* set when GmacMmcRxUnderSizeG counter reaches half of max value               */
-	GmacMmcRxJabberErrorInt = 0x00000100,	/* set when GmacMmcRxJabberError counter reaches half of max value              */
-	GmacMmcRxRuntErrorInt = 0x00000080,	/* set when GmacMmcRxRuntError counter reaches half of max value                */
-	GmacMmcRxAlignErrorInt = 0x00000040,	/* set when GmacMmcRxAlignError counter reaches half of max value               */
-	GmacMmcRxCrcErrorInt = 0x00000020,	/* set when GmacMmcRxCrcError counter reaches half of max value                 */
-	GmacMmcRxMcFramesInt = 0x00000010,	/* set when GmacMmcRxMcFramesG counter reaches half of max value                */
-	GmacMmcRxBcFramesInt = 0x00000008,	/* set when GmacMmcRxBcFramesG counter reaches half of max value                */
-	GmacMmcRxOctetGInt = 0x00000004,	/* set when GmacMmcRxOctetCountG counter reaches half of max value              */
-	GmacMmcRxOctetGbInt = 0x00000002,	/* set when GmacMmcRxOctetCountGb counter reaches half of max value             */
-	GmacMmcRxFrameInt = 0x00000001,	/* set when GmacMmcRxFrameCountGb counter reaches half of max value             */
-};
-
-enum mmc_tx_intr_mask_and_status_bit_descriptions {
-
-	GmacMmcTxVlanInt = 0x01000000,	/* set when GmacMmcTxVlanFramesG counter reaches half of max value              */
-	GmacMmcTxPauseFrameInt = 0x00800000,	/* set when GmacMmcTxPauseFrames counter reaches half of max value              */
-	GmacMmcTxExessDefInt = 0x00400000,	/* set when GmacMmcTxExessDef counter reaches half of max value                 */
-	GmacMmcTxFrameInt = 0x00200000,	/* set when GmacMmcTxFrameCount counter reaches half of max value               */
-	GmacMmcTxOctetInt = 0x00100000,	/* set when GmacMmcTxOctetCountG counter reaches half of max value              */
-	GmacMmcTxCarrierErrorInt = 0x00080000,	/* set when GmacMmcTxCarrierError counter reaches half of max value             */
-	GmacMmcTxExessColInt = 0x00040000,	/* set when GmacMmcTxExessCol counter reaches half of max value                 */
-	GmacMmcTxLateColInt = 0x00020000,	/* set when GmacMmcTxLateCol counter reaches half of max value                  */
-	GmacMmcTxDeferredInt = 0x00010000,	/* set when GmacMmcTxDeferred counter reaches half of max value                 */
-	GmacMmcTxMultiColInt = 0x00008000,	/* set when GmacMmcTxMultiColG counter reaches half of max value                */
-	GmacMmcTxSingleCol = 0x00004000,	/* set when GmacMmcTxSingleColG counter reaches half of max value               */
-	GmacMmcTxUnderFlowErrorInt = 0x00002000,	/* set when GmacMmcTxUnderFlowError counter reaches half of max value           */
-	GmacMmcTxBcFramesGbInt = 0x00001000,	/* set when GmacMmcTxBcFramesGb counter reaches half of max value               */
-	GmacMmcTxMcFramesGbInt = 0x00000800,	/* set when GmacMmcTxMcFramesGb counter reaches half of max value               */
-	GmacMmcTxUcFramesInt = 0x00000400,	/* set when GmacMmcTxUcFramesGb counter reaches half of max value               */
-	GmacMmcTx1024OctInt = 0x00000200,	/* set when GmacMmcTx1024ToMaxOctetsGb counter reaches half of max value        */
-	GmacMmcTx512OctInt = 0x00000100,	/* set when GmacMmcTx512To1023OctetsGb counter reaches half of max value        */
-	GmacMmcTx256OctInt = 0x00000080,	/* set when GmacMmcTx256To511OctetsGb counter reaches half of max value         */
-	GmacMmcTx128OctInt = 0x00000040,	/* set when GmacMmcTx128To255OctetsGb counter reaches half of max value         */
-	GmacMmcTx65OctInt = 0x00000020,	/* set when GmacMmcTx65To127OctetsGb counter reaches half of max value          */
-	GmacMmcTx64OctInt = 0x00000010,	/* set when GmacMmcTx64OctetsGb counter reaches half of max value               */
-	GmacMmcTxMcFramesInt = 0x00000008,	/* set when GmacMmcTxMcFramesG counter reaches half of max value                */
-	GmacMmcTxBcFramesInt = 0x00000004,	/* set when GmacMmcTxBcFramesG counter reaches half of max value                */
-	GmacMmcTxFrameGbInt = 0x00000002,	/* set when GmacMmcTxFrameCountGb counter reaches half of max value             */
-	GmacMmcTxOctetGbInt = 0x00000001,	/* set when GmacMmcTxOctetCountGb counter reaches half of max value             */
-};
-
-/**********************************************************
- * Power Management (PMT) Block
- **********************************************************/
-
-/*
- * PMT supports the reception of network (remote) wake-up frames and Magic packet frames.
- * It generates interrupts for wake-up frames and Magic packets received by GMAC.
- * PMT sits in Rx path and is enabled with remote wake-up frame enable and Magic packet enable.
- * These enable are in PMT control and Status register and are programmed by apllication.
- *
- * When power down mode is enabled in PMT, all rx frames are dropped by the core. Core comes
- * out of power down mode only when either Magic packe tor a Remote wake-up frame is received
- * and the corresponding detection is enabled.
- *
- * Driver need not be modified to support this feature. Only Api to put the device in to power
- * down mode is sufficient
-  */
-
-#define WAKEUP_REG_LENGTH		8	/*This is the reg length for wake up register configuration */
-
-enum GmacPmtCtrlStatusBitDefinition {
-	GmacPmtFrmFilterPtrReset = 0x80000000,	/* when set remote wake-up frame filter register pointer to 3'b000 */
-	GmacPmtGlobalUnicast = 0x00000200,	/* When set enables any unicast packet to be a wake-up frame       */
-	GmacPmtWakeupFrameReceived = 0x00000040,	/* Wake up frame received                                          */
-	GmacPmtMagicPktReceived = 0x00000020,	/* Magic Packet received                                           */
-	GmacPmtWakeupFrameEnable = 0x00000004,	/* Wake-up frame enable                                            */
-	GmacPmtMagicPktEnable = 0x00000002,	/* Magic packet enable                                             */
-	GmacPmtPowerDown = 0x00000001,	/* Power Down                                                              */
-};
-
-/**********************************************************
- * IEEE 1588-2008 Precision Time Protocol (PTP) Support
- **********************************************************/
-enum PTPMessageType {
-	SYNC = 0x0,
-	Delay_Req = 0x1,
-	Pdelay_Req = 0x2,
-	Pdelay_Resp = 0x3,
-	Follow_up = 0x8,
-	Delay_Resp = 0x9,
-	Pdelay_Resp_Follow_Up = 0xA,
-	Announce = 0xB,
-	Signaling = 0xC,
-	Management = 0xD,
-};
-
-typedef struct TimeStampStruct {
-	uint32_t TSversion;	/* PTP Version 1 or PTP version2               */
-	uint32_t TSmessagetype;	/* Message type associated with this
-				   time stamp                                  */
-	uint16_t TShighest16;	/* Highest 16 bit time stamp value, Valid
-				   onley when ADV_TIME_HIGH_WORD
-				   configured in corekit                       */
-	uint32_t TSupper32;	/* Most significant 32 bit time stamp value    */
-	uint32_t TSlower32;	/* Least Significat 32 bit time stamp value    */
-} TimeStamp;
-
-enum GmacMiiStatusReg {
-	GmacMiiLinkSpeed_1000 = 0x00000004,
-	GmacMiiLinkSpeed_100 = 0x00000002,
-	GmacMiiLinkSpeed_10 = 0x00000000,
-	GmacMiiLinkSpeedMask = 0x00000003,
-	GmacMiiModeFull = 0x00000001,
-	GmacMiiModeMask = 0x00000001,
-};
-
-/*
- * IEEE 1588-2008 is the optional module to support Ethernet frame time stamping.
- * Sixty four (+16) bit time stamps are given in each frames transmit and receive status.
- * The driver assumes the following
- *  1. "IEEE 1588 Time Stamping" "TIME_STAMPING"is ENABLED in corekit
- *  2. "IEEE 1588 External Time Stamp Input Enable" "EXT_TIME_STAMPING" is DISABLED in corekit
- *  3. "IEEE 1588 Advanced Time Stamp support" "ADV_TIME_STAMPING" is ENABLED in corekit
- *  4. "IEEE 1588 Higher Word Register Enable" "ADV_TIME_HIGH_WORD" is ENABLED in corekit
- */
-
-/*	GmacTSControl  = 0x0700,	Controls the Timestamp update logic  : only when IEEE 1588 time stamping is enabled in corekit	*/
-enum GmacTSControlReg {
-	GmacTSENMACADDR = 0x00040000,	/* Enable Mac Addr for PTP filtering    */
-	GmacTSCLKTYPE = 0x00030000,	/* Select the type of clock node        */
-/*
- *   TSCLKTYPE        TSMSTRENA      TSEVNTENA   Messages for wihich TS snapshot is taken
- *    00/01                X             0        SYNC, FOLLOW_UP, DELAY_REQ, DELAY_RESP
- *    00/01                1             0        DELAY_REQ
- *    00/01                0             1        SYNC
- *     10                  NA            0        SYNC, FOLLOW_UP, DELAY_REQ, DELAY_RESP
- *     10                  NA            1        SYNC, FOLLOW_UP
- *     11                  NA            0        SYNC, FOLLOW_UP, DELAY_REQ, DELAY_RESP,
- *						  PDELAY_REQ, PDELAY_RESP
- *     11                  NA            1        SYNC, PDELAY_REQ, PDELAY_RESP
- */
-
-	GmacTSOrdClk = 0x00000000,	/* 00=> Ordinary clock          */
-	GmacTSBouClk = 0x00010000,	/* 01=> Boundary clock          */
-	GmacTSEtoEClk = 0x00020000,	/* 10=> End-to-End
-					   transparent clock            */
-	GmacTSPtoPClk = 0x00030000,	/* 11=> P-to-P transparent clock */
-	GmacTSMSTRENA = 0x00008000,	/* Ena TS Snapshot for
-					   Master Messages              */
-	GmacTSEVNTENA = 0x00004000,	/* Ena TS Snapshot for
-					   Event Messages               */
-	GmacTSIPV4ENA = 0x00002000,	/* Ena TS snapshot for IPv4     */
-	GmacTSIPV6ENA = 0x00001000,	/* Ena TS snapshot for IPv6     */
-	GmacTSIPENA = 0x00000800,	/* Ena TS snapshot for
-					   PTP over E'net               */
-	GmacTSVER2ENA = 0x00000400,	/* Ena PTP snooping
-					   for version 2                */
-	GmacTSCTRLSSR = 0x00000200,	/* Digital or Binary Rollover   */
-	GmacTSENALL = 0x00000100,	/* Enable TS fro all
-					   frames (Ver2 only)           */
-	GmacTSADDREG = 0x00000020,	/* Addend Register Update       */
-	GmacTSUPDT = 0x00000008,	/* Time Stamp Update            */
-	GmacTSINT = 0x00000004,		/* Time Atamp Initialize        */
-	GmacTSTRIG = 0x00000010,	/* Time stamp interrupt
-					   Trigger Enable               */
-	GmacTSCFUPDT = 0x00000002,	/* Time Stamp Fine/Coarse       */
-	GmacTSCUPDTCoarse = 0x00000000,	/* 0=> Time Stamp update method
-					   is coarse                    */
-	GmacTSCUPDTFine = 0x00000002,	/* 1=> Time Stamp update method
-					   is fine                      */
-	GmacTSENA = 0x00000001,		/* Time Stamp Enable            */
-};
-
-/* GmacTSSubSecIncr	= 0x0704,	8 bit value by which sub second register is incremented:
- * 					only when IEEE 1588 time stamping without
- * 					external timestamp input.
- */
-enum GmacTSSubSecIncrReg {
-	GmacSSINCMsk = 0x000000FF,	/* Only Lower 8 bits are valid bits */
-};
-
-/* GmacTSLow	= 0x070C,	Indicates whether the timestamp low count is positive or negative;
- *				for Adv timestamp it is always zero.
- */
-enum GmacTSSign {
-	GmacTSSign = 0x80000000,
-	GmacTSPositive = 0x00000000,
-	GmacTSNegative = 0x80000000,
-};
-
-/* GmacTargetTimeLow	= 0x0718,	32 bit nano seconds(MS) to be compared with
- * 					system time: only when IEEE 1588 time
- * 					stamping without external timestamp input.
- */
-enum GmacTSLowReg {
-	GmacTSDecThr = 0x3B9AC9FF,	/* when TSCTRLSSR is set the max
-					   value for GmacTargetTimeLowReg
-					   and GmacTimeStampLow register
-					   is 0x3B9AC9FF at 1ns precision */
-};
-
-/* GmacTSHighWord	= 0x0724,	Time Stamp Higher Word Register (Version 2 only);
- *					only lower 16 bits are valid
- */
-enum GmacTSHighWordReg {
-	GmacTSHighWordMask = 0x0000FFFF,
-};
-
-/* GmacTSStatus		= 0x0728,	Time Stamp Status Register */
-enum GmacTSStatusReg {
-	GmacTSTargTimeReached = 0x00000002,
-	GmacTSSecondsOverflow = 0x00000001,
-};
-
-/*
- * Debugging APIs to print NSS GMAC driver messages.
- *
- * @param[in] Pointer to device private structure or NULL.
- * @param[in] Linux Kernel Loglevel.
- * @param[in] Pointer to message format string.
- * @param[in] variable number of arguments for format string.
- *
- */
-#define nss_gmac_msg(msg, args...)							\
-			do{								\
-				printk("nss_gmac: " msg "\n", ##args);			\
-			}while(0)
-
-#if (NSS_GMAC_DEBUG_LEVEL >= 1)
-#define nss_gmac_warn(gmacdev, msg, args...)						\
-			do{								\
-				printk("nss_gmac: GMAC%d(%p)" msg "\n", 		\
-					gmacdev->macid, gmacdev, ##args);		\
-			}while(0)
-
-#define nss_gmac_early_dbg(msg, args...)						\
-			do{								\
-				printk("nss_gmac: " msg "\n", ##args);			\
-			}while(0)
-#else
-#define nss_gmac_warn(gmacdev,  msg, args...)	do{	}while(0)
-#define nss_gmac_early_dbg(msg, args...)	do{	}while(0)
-#endif
-
-#if (NSS_GMAC_DEBUG_LEVEL >= 2)
-#define nss_gmac_info(gmacdev, msg, args...)						\
-			do{								\
-				printk("nss_gmac: GMAC%d(%p)" msg "\n", 		\
-					gmacdev->macid, gmacdev, ##args);		\
-			}while(0)
-#else
-#define nss_gmac_info(gmacdev,  msg, args...)	do{	}while(0)
-#endif
-
-#if (NSS_GMAC_DEBUG_LEVEL >= 3)
-#define nss_gmac_trace(gmacdev, msg, args...)						\
-			do{								\
-				printk("nss_gmac: GMAC%d(%p)" msg "\n", 		\
-					gmacdev->macid, gmacdev, ##args);		\
-			}while(0)
-#else
-#define nss_gmac_trace(gmacdev,  msg, args...)	do{	}while(0)
-#endif
-
-/**********************************************************
- * Time stamp related functions
- **********************************************************/
-void nss_gmac_ts_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_ts_disable(nss_gmac_dev *gmacdev);
-
-void nss_gmac_ts_int_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_ts_int_disable(nss_gmac_dev *gmacdev);
-
-void nss_gmac_ts_mac_addr_filt_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_ts_mac_addr_filt_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_ts_set_clk_type(nss_gmac_dev *gmacdev, uint32_t clk_type);
-
-/* Only for Ordinary clock and Boundary clock and "Advanced Time Stamp" */
-void nss_gmac_ts_master_enable(nss_gmac_dev *gmacdev);
-
-/* Only for Ordinary clock and Boundary clock and "Advanced Time Stamp" */
-void nss_gmac_ts_master_disable(nss_gmac_dev *gmacdev);
-
-void nss_gmac_ts_event_enable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_event_disable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_ipv4_enable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_ipv4_disable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_ipv6_enable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_ipv6_disable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_ptp_over_ethernet_enable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_ptp_over_ethernet_disable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_pkt_snoop_ver2(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_pkt_snoop_ver1(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-
-void nss_gmac_ts_digital_rollover_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_ts_binary_rollover_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_ts_all_frames_enable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-void nss_gmac_ts_all_frames_disable(nss_gmac_dev *gmacdev);	/* Only for "Advanced Time Stamp" */
-
-int32_t nss_gmac_ts_addend_update(nss_gmac_dev *gmacdev,
-				  uint32_t addend_value);
-int32_t nss_gmac_ts_timestamp_update(nss_gmac_dev *gmacdev,
-				     uint32_t high_value, uint32_t low_value);
-int32_t nss_gmac_ts_timestamp_init(nss_gmac_dev *gmacdev, uint32_t high_value,
-				   uint32_t low_value);
-
-void nss_gmac_ts_coarse_update(nss_gmac_dev *gmacdev);	/* Only if "fine correction" enabled */
-void nss_gmac_ts_fine_update(nss_gmac_dev *gmacdev);	/* Only if "fine correction" enabled */
-
-/* Update should happen making use of subsecond mask */
-void nss_gmac_ts_subsecond_init(nss_gmac_dev *gmacdev,
-				uint32_t sub_sec_inc_val);
-
-/*
- * Reads the timestamp low,high and higher(Ver2) registers
- * in the the struct pointer; readonly contents
- */
-void nss_gmac_ts_read_timestamp(nss_gmac_dev *gmacdev,
-				uint16_t *higher_sec_val, uint32_t *sec_val,
-				uint32_t *sub_sec_val);
-
-/* Loads the timestamp target register with the values provided */
-void nss_gmac_ts_load_target_timestamp(nss_gmac_dev *gmacdev,
-				       uint32_t sec_val, uint32_t sub_sec_val);
-
-void nss_gmac_ts_load_timestamp_higher_val(nss_gmac_dev *gmacdev,
-					   uint32_t higher_sec_val);
-void nss_gmac_ts_read_timestamp_higher_val(nss_gmac_dev *gmacdev,
-					   uint16_t *higher_sec_val);
-
-/* Read the target time stamp register contents */
-void nss_gmac_ts_read_target_timestamp(nss_gmac_dev *gmacdev,
-				       uint32_t *sec_val,
-				       uint32_t *sub_sec_val);
 
 /*******************Ip checksum offloading APIs**********************************/
-void nss_gmac_enable_rx_chksum_offload(nss_gmac_dev *gmacdev);
-void nss_gmac_disable_rx_chksum_offload(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_tcpip_chksum_drop_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_tcpip_chksum_drop_disable(nss_gmac_dev *gmacdev);
-
-/**
- * Decodes the Rx Descriptor status to various checksum error conditions.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] uint32_t status field of the corresponding descriptor.
- * @return returns decoded enum (uint32_t) indicating the status.
- */
-static inline uint32_t nss_gmac_is_rx_checksum_error(nss_gmac_dev *gmacdev,
-						     uint32_t status)
-{
-	return (status & (DescRxChkBit7 | DescRxChkBit5 | DescRxChkBit0));
-}
-
-/**
- * Checks if any Ipv4 header checksum error in the frame just transmitted.
- * This serves as indication that error occureed in the IPv4 header checksum insertion.
- * The sent out frame doesnot carry any ipv4 header checksum inserted by the hardware.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] uint32_t status field of the corresponding descriptor.
- * @return returns true if error in ipv4 header checksum, else returns false.
- */
-static inline bool nss_gmac_is_tx_ipv4header_checksum_error(nss_gmac_dev *
-							    gmacdev,
-							    uint32_t status)
-{
-	return ((status & DescTxIpv4ChkError) == DescTxIpv4ChkError);
-}
-
-/**
- * Checks if any payload checksum error in the frame just transmitted.
- * This serves as indication that error occureed in the payload checksum insertion.
- * The sent out frame doesnot carry any payload checksum inserted by the hardware.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] uint32_t status field of the corresponding descriptor.
- * @return returns true if error in ipv4 header checksum, else returns false.
- */
-static inline bool nss_gmac_is_tx_payload_checksum_error(nss_gmac_dev *gmacdev,
-							 uint32_t status)
-{
-	return ((status & DescTxPayChkError) == DescTxPayChkError);
-}
-
-/**
- * The check summ offload engine is bypassed in the tx path.
- * Checksum is not computed in the Hardware.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] Pointer to tx descriptor for which  ointer to nss_gmac_dev.
- * @return returns void.
- */
-static inline void nss_gmac_tx_checksum_offload_bypass(nss_gmac_dev *gmacdev,
-						       DmaDesc *desc)
-{
-	desc->status = (desc->length & (~DescTxCisMask));
-}
-
-/**
- * The check summ offload engine is enabled to do only IPV4 header checksum.
- * IPV4 header Checksum is computed in the Hardware.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] Pointer to tx descriptor for which  ointer to nss_gmac_dev.
- * @return returns void.
- */
-static inline void nss_gmac_tx_checksum_offload_ipv4hdr(nss_gmac_dev *gmacdev,
-							DmaDesc *desc)
-{
-	desc->status = ((desc->status & (~DescTxCisMask)) | DescTxCisIpv4HdrCs);
-}
-
-/**
- * The check summ offload engine is enabled to do TCPIP checsum assuming Pseudo header is available.
- * Hardware computes the tcp ip checksum assuming pseudo header checksum is computed in software.
- * Ipv4 header checksum is also inserted.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] Pointer to tx descriptor for which  ointer to nss_gmac_dev.
- * @return returns void.
- */
-static inline void nss_gmac_tx_checksum_offload_tcponly(nss_gmac_dev *gmacdev,
-							DmaDesc *desc)
-{
-	desc->status = ((desc->status & (~DescTxCisMask)) | DescTxCisTcpOnlyCs);
-}
+void nss_gmac_enable_rx_chksum_offload(struct nss_gmac_dev *gmacdev);
+void nss_gmac_disable_rx_chksum_offload(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_tcpip_chksum_drop_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_tcpip_chksum_drop_disable(struct nss_gmac_dev *gmacdev);
 
 /**
  * The check summ offload engine is enabled to do complete checksum computation.
@@ -1761,9 +1221,9 @@ static inline void nss_gmac_tx_checksum_offload_tcponly(nss_gmac_dev *gmacdev,
  * @param[in] Pointer to tx descriptor for which pointer to nss_gmac_dev.
  * @return returns void.
  */
-static inline void nss_gmac_tx_checksum_offload_tcp_pseudo(nss_gmac_dev *
+static inline void nss_gmac_tx_checksum_offload_tcp_pseudo(struct nss_gmac_dev *
 							   gmacdev,
-							   DmaDesc *desc)
+							   struct DmaDesc *desc)
 {
 	desc->status =
 	    ((desc->status & (~DescTxCisMask)) | DescTxCisTcpPseudoCs);
@@ -1778,7 +1238,7 @@ static inline void nss_gmac_tx_checksum_offload_tcp_pseudo(nss_gmac_dev *
  * @param[in] register offset
  * @return contents of register
  */
-static uint32_t __inline__ nss_gmac_read_reg(uint32_t *regbase,
+static inline uint32_t nss_gmac_read_reg(uint32_t *regbase,
 					     uint32_t regoffset)
 {
 	uint32_t addr = 0;
@@ -1786,7 +1246,7 @@ static uint32_t __inline__ nss_gmac_read_reg(uint32_t *regbase,
 
 	spin_lock(&ctx.reg_lock);
 	addr = (uint32_t)regbase + regoffset;
-	data = readl((unsigned char *)addr);
+	data = readl_relaxed((unsigned char *)addr);
 	spin_unlock(&ctx.reg_lock);
 
 	return data;
@@ -1800,7 +1260,7 @@ static uint32_t __inline__ nss_gmac_read_reg(uint32_t *regbase,
  * @param[in] data to be written
  * @return void
  */
-static void __inline__ nss_gmac_write_reg(uint32_t *regbase,
+static inline void nss_gmac_write_reg(uint32_t *regbase,
 					  uint32_t regoffset,
 					  uint32_t regdata)
 {
@@ -1808,7 +1268,7 @@ static void __inline__ nss_gmac_write_reg(uint32_t *regbase,
 
 	spin_lock(&ctx.reg_lock);
 	addr = (uint32_t)regbase + regoffset;
-	writel(regdata, (unsigned char *)addr);
+	writel_relaxed(regdata, (unsigned char *)addr);
 	spin_unlock(&ctx.reg_lock);
 }
 
@@ -1820,7 +1280,7 @@ static void __inline__ nss_gmac_write_reg(uint32_t *regbase,
  * @param[in] bit mask of bits to be set
  * @return void
  */
-static void __inline__ nss_gmac_set_reg_bits(uint32_t *regbase,
+static inline void nss_gmac_set_reg_bits(uint32_t *regbase,
 					     uint32_t regoffset,
 					     uint32_t bitpos)
 {
@@ -1838,7 +1298,7 @@ static void __inline__ nss_gmac_set_reg_bits(uint32_t *regbase,
  * @param[in] bit mask of bits to be cleared
  * @return void
  */
-static void __inline__ nss_gmac_clear_reg_bits(uint32_t *regbase,
+static inline void nss_gmac_clear_reg_bits(uint32_t *regbase,
 					       uint32_t regoffset,
 					       uint32_t bitpos)
 {
@@ -1856,7 +1316,7 @@ static void __inline__ nss_gmac_clear_reg_bits(uint32_t *regbase,
  * @param[in] bit mask of bits to be checked
  * @return True if bits corresponding to the given bitmask are set.
  */
-static bool __inline__ nss_gmac_check_reg_bits(uint32_t *regbase,
+static inline bool nss_gmac_check_reg_bits(uint32_t *regbase,
 					       uint32_t regoffset,
 					       uint32_t bitpos)
 {
@@ -1864,103 +1324,81 @@ static bool __inline__ nss_gmac_check_reg_bits(uint32_t *regbase,
 
 	data = bitpos & nss_gmac_read_reg(regbase, regoffset);
 
-	return (data != 0);
+	return data != 0;
 }
 
-int32_t nss_gmac_set_mdc_clk_div(nss_gmac_dev *gmacdev, uint32_t clk_div_val);
-uint32_t nss_gmac_get_mdc_clk_div(nss_gmac_dev *gmacdev);
-uint16_t nss_gmac_mii_rd_reg(nss_gmac_dev *gmacdev, uint32_t phy,
+uint16_t nss_gmac_mii_rd_reg(struct nss_gmac_dev *gmacdev, uint32_t phy,
 			     uint32_t reg);
-void nss_gmac_mii_wr_reg(nss_gmac_dev *gmacdev, uint32_t phy,
+void nss_gmac_mii_wr_reg(struct nss_gmac_dev *gmacdev, uint32_t phy,
 			 uint32_t reg, uint16_t data);
-int32_t nss_gmac_phy_loopback(nss_gmac_dev *gmacdev, bool loopback);
-int32_t nss_gmac_read_version(nss_gmac_dev *gmacdev);
-void nss_gmac_reset(nss_gmac_dev *gmacdev);
-int32_t nss_gmac_dma_bus_mode_init(nss_gmac_dev *gmacdev, uint32_t init_value);
-int32_t nss_gmac_dma_axi_bus_mode_init(nss_gmac_dev *gmacdev, uint32_t init_value);
-int32_t nss_gmac_dma_control_init(nss_gmac_dev *gmacdev, uint32_t init_value);
-void nss_gmac_wd_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_wd_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_jab_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_jab_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_frame_burst_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_frame_burst_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_jumbo_frame_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_jumbo_frame_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_twokpe_frame_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_twokpe_frame_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_select_gmii(nss_gmac_dev *gmacdev);
-void nss_gmac_select_mii(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_own_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_own_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_loopback_on(nss_gmac_dev *gmacdev);
-void nss_gmac_loopback_off(nss_gmac_dev *gmacdev);
-void nss_gmac_set_full_duplex(nss_gmac_dev *gmacdev);
-void nss_gmac_set_half_duplex(nss_gmac_dev *gmacdev);
-void nss_gmac_retry_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_retry_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_pad_crc_strip_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_pad_crc_strip_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_back_off_limit(nss_gmac_dev *gmacdev, uint32_t value);
-void nss_gmac_deferral_check_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_deferral_check_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_tx_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_tx_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_frame_filter_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_frame_filter_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_write_hash_table_high(nss_gmac_dev *gmacdev, uint32_t data);
-void nss_gmac_write_hash_table_low(nss_gmac_dev *gmacdev, uint32_t data);
-void nss_gmac_hash_perfect_filter_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_Hash_filter_only_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_src_addr_filter_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_src_addr_filter_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_dst_addr_filter_inverse(nss_gmac_dev *gmacdev);
-void nss_gmac_dst_addr_filter_normal(nss_gmac_dev *gmacdev);
-void nss_gmac_set_pass_control(nss_gmac_dev *gmacdev, uint32_t passcontrol);
-void nss_gmac_broadcast_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_broadcast_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_multicast_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_multicast_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_multicast_hash_filter_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_multicast_hash_filter_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_promisc_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_promisc_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_unicast_hash_filter_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_unicast_hash_filter_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_unicast_pause_frame_detect_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_unicast_pause_frame_detect_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_flow_control_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_flow_control_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_tx_flow_control_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_tx_flow_control_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_tx_pause_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_tx_pause_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_pause_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_rx_pause_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_flush_tx_fifo(nss_gmac_dev *gmacdev);
-void nss_gmac_mac_init(nss_gmac_dev *gmacdev);
-int32_t nss_gmac_check_phy_init(nss_gmac_dev *gmacdev);
+int32_t nss_gmac_read_version(struct nss_gmac_dev *gmacdev);
+void nss_gmac_reset(struct nss_gmac_dev *gmacdev);
+int32_t nss_gmac_dma_bus_mode_init(struct nss_gmac_dev *gmacdev, uint32_t init_value);
+int32_t nss_gmac_dma_axi_bus_mode_init(struct nss_gmac_dev *gmacdev, uint32_t init_value);
+int32_t nss_gmac_dma_control_init(struct nss_gmac_dev *gmacdev, uint32_t init_value);
+void nss_gmac_wd_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_jab_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_frame_burst_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_jumbo_frame_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_jumbo_frame_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_twokpe_frame_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_twokpe_frame_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_select_gmii(struct nss_gmac_dev *gmacdev);
+void nss_gmac_select_mii(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_own_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_own_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_loopback_off(struct nss_gmac_dev *gmacdev);
+void nss_gmac_set_full_duplex(struct nss_gmac_dev *gmacdev);
+void nss_gmac_set_half_duplex(struct nss_gmac_dev *gmacdev);
+void nss_gmac_retry_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_retry_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_pad_crc_strip_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_back_off_limit(struct nss_gmac_dev *gmacdev, uint32_t value);
+void nss_gmac_deferral_check_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_tx_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_tx_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_frame_filter_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_src_addr_filter_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_dst_addr_filter_normal(struct nss_gmac_dev *gmacdev);
+void nss_gmac_set_pass_control(struct nss_gmac_dev *gmacdev, uint32_t passcontrol);
+void nss_gmac_broadcast_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_multicast_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_multicast_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_multicast_hash_filter_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_promisc_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_promisc_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_unicast_hash_filter_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_unicast_pause_frame_detect_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_flow_control_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_tx_flow_control_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_tx_pause_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_tx_pause_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_pause_enable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_rx_pause_disable(struct nss_gmac_dev *gmacdev);
+void nss_gmac_flush_tx_fifo(struct nss_gmac_dev *gmacdev);
+void nss_gmac_mac_init(struct nss_gmac_dev *gmacdev);
+int32_t nss_gmac_check_phy_init(struct nss_gmac_dev *gmacdev);
 int32_t nss_gmac_ath_phy_mmd_wr(struct phy_device *phydev, uint32_t mmd_dev_addr,
 			uint32_t reg, uint16_t val);
 int32_t nss_gmac_ath_phy_mmd_rd(struct phy_device *phydev,
 			uint32_t mmd_dev_addr, uint32_t reg);
 int32_t nss_gmac_ath_phy_disable_smart_802az(struct phy_device *phydev);
 int32_t nss_gmac_ath_phy_disable_802az(struct phy_device *phydev);
-void nss_gmac_set_mac_addr(nss_gmac_dev *gmacdev,
+void nss_gmac_set_mac_addr(struct nss_gmac_dev *gmacdev,
 			      uint32_t MacHigh, uint32_t MacLow, uint8_t *MacAddr);
-void nss_gmac_get_mac_addr(nss_gmac_dev *gmacdev,
+void nss_gmac_get_mac_addr(struct nss_gmac_dev *gmacdev,
 			      uint32_t MacHigh, uint32_t MacLow, uint8_t *MacAddr);
-int32_t nss_gmac_attach(nss_gmac_dev *gmacdev, uint32_t regBase,
+int32_t nss_gmac_attach(struct nss_gmac_dev *gmacdev, uint32_t regBase,
 			uint32_t reglen);
-void nss_gmac_detach(nss_gmac_dev *gmacdev);
-int32_t nss_gmac_check_link(nss_gmac_dev *gmacdev);
-void nss_gmac_ipc_offload_init(nss_gmac_dev *gmacdev);
-void nss_gmac_tx_rx_desc_init(nss_gmac_dev *gmacdev);
-int32_t nss_gmac_init_mdiobus(nss_gmac_dev *gmacdev);
-void nss_gmac_deinit_mdiobus(nss_gmac_dev *gmacdev);
-void nss_gmac_reset_phy(nss_gmac_dev *gmacdev, uint32_t phyid);
+void nss_gmac_detach(struct nss_gmac_dev *gmacdev);
+int32_t nss_gmac_check_link(struct nss_gmac_dev *gmacdev);
+void nss_gmac_ipc_offload_init(struct nss_gmac_dev *gmacdev);
+void nss_gmac_tx_rx_desc_init(struct nss_gmac_dev *gmacdev);
+int32_t nss_gmac_init_mdiobus(struct nss_gmac_dev *gmacdev);
+void nss_gmac_deinit_mdiobus(struct nss_gmac_dev *gmacdev);
+void nss_gmac_reset_phy(struct nss_gmac_dev *gmacdev, uint32_t phyid);
 int32_t nss_gmac_write_phy_reg(uint32_t *reg_base, uint32_t phy_base,
 			       uint32_t reg_offset, uint16_t data,
 			       uint32_t mdc_clk_div);
@@ -1984,23 +1422,23 @@ void nss_gmac_common_deinit(struct nss_gmac_global_ctx *ctx);
  * nss_gmac_dev_init()
  *	GMAC device initializaton.
  */
-void nss_gmac_dev_init(nss_gmac_dev *gmacdev);
+void nss_gmac_dev_init(struct nss_gmac_dev *gmacdev);
 
 /*
  * nss_gmac_dev_set_speed()
  *	Set GMAC speed.
  */
-int32_t nss_gmac_dev_set_speed(nss_gmac_dev *gmacdev);
+int32_t nss_gmac_dev_set_speed(struct nss_gmac_dev *gmacdev);
 
 /*
  * nss_gmac_spare_ctl()
  *	Spare Control reset. Required only for emulation.
  */
-void nss_gmac_spare_ctl(nss_gmac_dev *gmacdev);
+void nss_gmac_spare_ctl(struct nss_gmac_dev *gmacdev);
 
 /**
  * Initialize the rx descriptors for ring or chain mode operation.
- * 	- Status field is initialized to 0.
+ *	- Status field is initialized to 0.
  *	- EndOfRing set for the last descriptor.
  *	- buffer1 and buffer2 set to 0 for ring mode of operation. (note)
  *	- data1 and data2 set to 0. (note)
@@ -2012,7 +1450,7 @@ void nss_gmac_spare_ctl(nss_gmac_dev *gmacdev);
  * in chain mode or ring mode. For chain mode of operation the buffer2 and data2
  * are programmed before calling this function.
  */
-static inline void nss_gmac_rx_desc_init_ring(DmaDesc *desc,
+static inline void nss_gmac_rx_desc_init_ring(struct DmaDesc *desc,
 					      bool last_ring_desc)
 {
 	desc->status = 0;
@@ -2023,7 +1461,7 @@ static inline void nss_gmac_rx_desc_init_ring(DmaDesc *desc,
 
 /**
  * Initialize the tx descriptors for ring or chain mode operation.
- * 	- Status field is initialized to 0.
+ *	- Status field is initialized to 0.
  *	- EndOfRing set for the last descriptor.
  *	- buffer1 and buffer2 set to 0 for ring mode of operation. (note)
  *	- data1 and data2 set to 0. (note)
@@ -2035,7 +1473,7 @@ static inline void nss_gmac_rx_desc_init_ring(DmaDesc *desc,
  * in chain mode or ring mode. For chain mode of operation the buffer2 and data2
  * are programmed before calling this function.
  */
-static inline void nss_gmac_tx_desc_init_ring(DmaDesc *desc,
+static inline void nss_gmac_tx_desc_init_ring(struct DmaDesc *desc,
 					      bool last_ring_desc)
 {
 	desc->status = last_ring_desc ? TxDescEndOfRing : 0;
@@ -2044,15 +1482,15 @@ static inline void nss_gmac_tx_desc_init_ring(DmaDesc *desc,
 	desc->data1 = 0;
 }
 
-void nss_gmac_init_rx_desc_base(nss_gmac_dev *gmacdev);
-void nss_gmac_init_tx_desc_base(nss_gmac_dev *gmacdev);
-void nss_gmac_set_owner_dma(DmaDesc *desc);
-void nss_gmac_set_desc_sof(DmaDesc *desc);
-void nss_gmac_set_desc_eof(DmaDesc *desc);
-bool nss_gmac_is_sof_in_rx_desc(DmaDesc *desc);
-bool nss_gmac_is_eof_in_rx_desc(DmaDesc *desc);
-bool nss_gmac_is_da_filter_failed(DmaDesc *desc);
-bool nss_gmac_is_sa_filter_failed(DmaDesc *desc);
+void nss_gmac_init_rx_desc_base(struct nss_gmac_dev *gmacdev);
+void nss_gmac_init_tx_desc_base(struct nss_gmac_dev *gmacdev);
+void nss_gmac_set_owner_dma(struct DmaDesc *desc);
+void nss_gmac_set_desc_sof(struct DmaDesc *desc);
+void nss_gmac_set_desc_eof(struct DmaDesc *desc);
+bool nss_gmac_is_sof_in_rx_desc(struct DmaDesc *desc);
+bool nss_gmac_is_eof_in_rx_desc(struct DmaDesc *desc);
+bool nss_gmac_is_da_filter_failed(struct DmaDesc *desc);
+bool nss_gmac_is_sa_filter_failed(struct DmaDesc *desc);
 
 /**
  * Checks whether the descriptor is owned by DMA.
@@ -2061,9 +1499,9 @@ bool nss_gmac_is_sa_filter_failed(DmaDesc *desc);
  * @param[in] pointer to DmaDesc structure.
  * @return returns true if Dma owns descriptor and false if not.
  */
-static inline bool nss_gmac_is_desc_owned_by_dma(DmaDesc *desc)
+static inline bool nss_gmac_is_desc_owned_by_dma(struct DmaDesc *desc)
 {
-	return ((desc->status & DescOwnByDma) == DescOwnByDma);
+	return (desc->status & DescOwnByDma) == DescOwnByDma;
 }
 
 
@@ -2075,7 +1513,7 @@ static inline bool nss_gmac_is_desc_owned_by_dma(DmaDesc *desc)
  */
 static inline uint32_t nss_gmac_get_rx_desc_frame_length(uint32_t status)
 {
-	return ((status & DescFrameLengthMask) >> DescFrameLengthShift);
+	return (status & DescFrameLengthMask) >> DescFrameLengthShift;
 }
 
 
@@ -2088,7 +1526,7 @@ static inline uint32_t nss_gmac_get_rx_desc_frame_length(uint32_t status)
  */
 static inline bool nss_gmac_is_desc_valid(uint32_t status)
 {
-	return ((status & DescError) == 0);
+	return (status & DescError) == 0;
 }
 
 
@@ -2099,10 +1537,10 @@ static inline bool nss_gmac_is_desc_valid(uint32_t status)
  * @param[in] pointer to DmaDesc structure.
  * @return returns true if descriptor is empty, false if not empty.
  */
-static inline bool nss_gmac_is_desc_empty(DmaDesc *desc)
+static inline bool nss_gmac_is_desc_empty(struct DmaDesc *desc)
 {
 	/* if both the buffer1 length and buffer2 length are zero desc is empty */
-	return ((desc->length & DescSize1Mask) == 0);
+	return (desc->length & DescSize1Mask) == 0;
 }
 
 
@@ -2114,8 +1552,8 @@ static inline bool nss_gmac_is_desc_empty(DmaDesc *desc)
  */
 static inline bool nss_gmac_is_rx_desc_valid(uint32_t status)
 {
-	return ((status & (DescError | DescRxFirst | DescRxLast)) ==
-		(DescRxFirst | DescRxLast));
+	return (status & (DescError | DescRxFirst | DescRxLast)) ==
+		(DescRxFirst | DescRxLast);
 }
 
 bool nss_gmac_is_tx_aborted(uint32_t status);
@@ -2134,12 +1572,12 @@ bool nss_gmac_is_tx_lc_error(uint32_t status);
  */
 static inline uint32_t nss_gmac_get_tx_collision_count(uint32_t status)
 {
-	return ((status & DescTxCollMask) >> DescTxCollShift);
+	return (status & DescTxCollMask) >> DescTxCollShift;
 }
 
 static inline uint32_t nss_gmac_is_exc_tx_collisions(uint32_t status)
 {
-	return ((status & DescTxExcCollisions) == DescTxExcCollisions);
+	return (status & DescTxExcCollisions) == DescTxExcCollisions;
 }
 
 bool nss_gmac_is_rx_frame_damaged(uint32_t status);
@@ -2156,10 +1594,10 @@ bool nss_gmac_is_rx_frame_length_errors(uint32_t status);
  * @param[in] pointer to DmaDesc structure.
  * @return returns true if it is last descriptor, false if not.
  */
-static inline bool nss_gmac_is_last_rx_desc(nss_gmac_dev *gmacdev,
-					    DmaDesc *desc)
+static inline bool nss_gmac_is_last_rx_desc(struct nss_gmac_dev *gmacdev,
+					    struct DmaDesc *desc)
 {
-	return (unlikely((desc->length & RxDescEndOfRing) != 0));
+	return unlikely((desc->length & RxDescEndOfRing) != 0);
 }
 
 
@@ -2170,10 +1608,10 @@ static inline bool nss_gmac_is_last_rx_desc(nss_gmac_dev *gmacdev,
  * @param[in] pointer to DmaDesc structure.
  * @return returns true if it is last descriptor, false if not.
  */
-static inline bool nss_gmac_is_last_tx_desc(nss_gmac_dev *gmacdev,
-					    DmaDesc *desc)
+static inline bool nss_gmac_is_last_tx_desc(struct nss_gmac_dev *gmacdev,
+					    struct DmaDesc *desc)
 {
-	return (unlikely((desc->status & TxDescEndOfRing) != 0));
+	return unlikely((desc->status & TxDescEndOfRing) != 0);
 }
 
 
@@ -2183,7 +1621,7 @@ static inline bool nss_gmac_is_last_tx_desc(nss_gmac_dev *gmacdev,
  * @param[in] pointer to DmaDesc structure.
  * @return returns true if chain mode is set, false if not.
  */
-static inline bool nss_gmac_is_rx_desc_chained(DmaDesc *desc)
+static inline bool nss_gmac_is_rx_desc_chained(struct DmaDesc *desc)
 {
 	/*
 	 * Use ring mode only.
@@ -2199,7 +1637,7 @@ static inline bool nss_gmac_is_rx_desc_chained(DmaDesc *desc)
  * @param[in] pointer to DmaDesc structure.
  * @return returns true if chain mode is set, false if not.
  */
-static inline bool nss_gmac_is_tx_desc_chained(DmaDesc *desc)
+static inline bool nss_gmac_is_tx_desc_chained(struct DmaDesc *desc)
 {
 	/*
 	 * Use ring mode only.
@@ -2208,7 +1646,7 @@ static inline bool nss_gmac_is_tx_desc_chained(DmaDesc *desc)
 	return 0;
 }
 
-void nss_gmac_get_desc_data(DmaDesc *desc, uint32_t *Status,
+void nss_gmac_get_desc_data(struct DmaDesc *desc, uint32_t *Status,
 			    uint32_t *Buffer1, uint32_t *Length1,
 			    uint32_t *Data1);
 
@@ -2220,17 +1658,15 @@ void nss_gmac_get_desc_data(DmaDesc *desc, uint32_t *Status,
  * @param[in] pointer to nss_gmac_dev.
  * @return returns present tx descriptor index on success. Negative value if error.
  */
-static inline DmaDesc *nss_gmac_get_tx_qptr(nss_gmac_dev *gmacdev)
+static inline struct DmaDesc *nss_gmac_get_tx_qptr(struct nss_gmac_dev *gmacdev)
 {
-	DmaDesc *txdesc = gmacdev->tx_busy_desc;
+	struct DmaDesc *txdesc = gmacdev->tx_busy_desc;
 
-	if (unlikely(gmacdev->busy_tx_desc == 0)) {
+	if (unlikely(gmacdev->busy_tx_desc == 0))
 		return NULL;
-	}
 
-	if (nss_gmac_is_desc_owned_by_dma(txdesc)) {
+	if (nss_gmac_is_desc_owned_by_dma(txdesc))
 		return NULL;
-	}
 
 	BUG_ON(nss_gmac_is_desc_empty(txdesc));
 
@@ -2244,10 +1680,10 @@ static inline DmaDesc *nss_gmac_get_tx_qptr(nss_gmac_dev *gmacdev)
  * @param[in] pointer to nss_gmac_dev.
  * @return Returns void
  */
-static inline void nss_gmac_reset_tx_qptr(nss_gmac_dev *gmacdev)
+static inline void nss_gmac_reset_tx_qptr(struct nss_gmac_dev *gmacdev)
 {
 	uint32_t txover = gmacdev->tx_busy;
-	DmaDesc *txdesc = gmacdev->tx_busy_desc;
+	struct DmaDesc *txdesc = gmacdev->tx_busy_desc;
 
 	BUG_ON(txdesc != (gmacdev->tx_desc + txover));
 	gmacdev->tx_busy = (txover + 1) & (gmacdev->tx_desc_count - 1);
@@ -2281,16 +1717,16 @@ static inline void nss_gmac_reset_tx_qptr(nss_gmac_dev *gmacdev)
  * @param[in] uint32_t indicating whether the checksum offloading in HW/SW.
  * @param[in] uint32_t indicating TX control flag - the first, last segment and interrupt state.
  * @param[in] uint32_t indicating descriptor DMA flag state.
- * @return returns present tx descriptor index on success. Negative value if error.
+ * @return returns present tx descriptor pointer.
  */
-static inline int32_t nss_gmac_set_tx_qptr(nss_gmac_dev *gmacdev,
+static inline struct DmaDesc *nss_gmac_set_tx_qptr(struct nss_gmac_dev *gmacdev,
 					   uint32_t Buffer1, uint32_t Length1,
 					   uint32_t Data1,
 					   uint32_t offload_needed,
 					   uint32_t tx_cntl, uint32_t set_dma)
 {
 	uint32_t txnext = gmacdev->tx_next;
-	DmaDesc *txdesc = gmacdev->tx_next_desc;
+	struct DmaDesc *txdesc = gmacdev->tx_next_desc;
 
 	BUG_ON(gmacdev->busy_tx_desc > gmacdev->tx_desc_count);
 	BUG_ON(txdesc != (gmacdev->tx_desc + txnext));
@@ -2313,22 +1749,20 @@ static inline int32_t nss_gmac_set_tx_qptr(nss_gmac_dev *gmacdev,
 	txdesc->reserved1 = Data1;
 
 	/* Program second buffer address if using two buffers. */
-	if (Length1 > NSS_GMAC_MAX_DESC_BUFF) {
+	if (Length1 > NSS_GMAC_MAX_DESC_BUFF)
 		txdesc->data1 = Buffer1 + NSS_GMAC_MAX_DESC_BUFF;
-	} else {
+	else
 		txdesc->data1 = 0;
-	}
 
-	if (likely(offload_needed)) {
+	if (likely(offload_needed))
 		nss_gmac_tx_checksum_offload_tcp_pseudo(gmacdev, txdesc);
-	}
 
 	txdesc->status |= set_dma;
 
 	gmacdev->tx_next = (txnext + 1) & (gmacdev->tx_desc_count - 1);
 	gmacdev->tx_next_desc = gmacdev->tx_desc + gmacdev->tx_next;
 
-	return txnext;
+	return txdesc;
 }
 
 
@@ -2344,12 +1778,12 @@ static inline int32_t nss_gmac_set_tx_qptr(nss_gmac_dev *gmacdev,
  * @param[in] pointer to buffer context.
  * @return returns present rx descriptor index on success. Negative value if error.
  */
-static inline int32_t nss_gmac_set_rx_qptr(nss_gmac_dev *gmacdev,
+static inline int32_t nss_gmac_set_rx_qptr(struct nss_gmac_dev *gmacdev,
 					   uint32_t Buffer1, uint32_t Length1,
 					   uint32_t Data1)
 {
 	uint32_t rxnext = gmacdev->rx_next;
-	DmaDesc *rxdesc = gmacdev->rx_next_desc;
+	struct DmaDesc *rxdesc = gmacdev->rx_next_desc;
 
 	BUG_ON(gmacdev->busy_rx_desc >= gmacdev->rx_desc_count);
 	BUG_ON(rxdesc != (gmacdev->rx_desc + rxnext));
@@ -2370,11 +1804,10 @@ static inline int32_t nss_gmac_set_rx_qptr(nss_gmac_dev *gmacdev,
 	rxdesc->reserved1 = Data1;
 
 	/* Program second buffer address if using two buffers. */
-	if (Length1 > NSS_GMAC_MAX_DESC_BUFF) {
+	if (Length1 > NSS_GMAC_MAX_DESC_BUFF)
 		rxdesc->data1 = Buffer1 + NSS_GMAC_MAX_DESC_BUFF;
-	} else {
+	else
 		rxdesc->data1 = 0;
-	}
 
 	rxdesc->extstatus = 0;
 	rxdesc->timestamplow = 0;
@@ -2401,17 +1834,16 @@ static inline int32_t nss_gmac_set_rx_qptr(nss_gmac_dev *gmacdev,
  * @param[in] pointer to nss_gmac_dev.
  * @return returns pointer to DmaDesc on success. Negative value if error.
  */
-static inline DmaDesc *nss_gmac_get_rx_qptr(nss_gmac_dev *gmacdev)
+static inline struct DmaDesc *nss_gmac_get_rx_qptr(struct nss_gmac_dev *gmacdev)
 {
-	DmaDesc *rxdesc = gmacdev->rx_busy_desc;
+	struct DmaDesc *rxdesc = gmacdev->rx_busy_desc;
 
-	if (unlikely(gmacdev->busy_rx_desc == 0)) {
+	if (unlikely(gmacdev->busy_rx_desc == 0))
 		return NULL;
-	}
 
-	if (nss_gmac_is_desc_owned_by_dma(rxdesc)) {
+	if (nss_gmac_is_desc_owned_by_dma(rxdesc))
 		return NULL;
-	}
+
 	BUG_ON(nss_gmac_is_desc_empty(rxdesc));
 
 	return rxdesc;
@@ -2424,14 +1856,14 @@ static inline DmaDesc *nss_gmac_get_rx_qptr(nss_gmac_dev *gmacdev)
  * @param[in] pointer to nss_gmac_dev.
  * @return Returns void
  */
-static inline void nss_gmac_reset_rx_qptr(nss_gmac_dev *gmacdev)
+static inline void nss_gmac_reset_rx_qptr(struct nss_gmac_dev *gmacdev)
 {
 
 	/* Index of descriptor the DMA just completed.
 	 * May be useful when data is spread over multiple buffers/descriptors
 	 */
 	uint32_t rxnext = gmacdev->rx_busy;
-	DmaDesc *rxdesc = gmacdev->rx_busy_desc;
+	struct DmaDesc *rxdesc = gmacdev->rx_busy_desc;
 
 	BUG_ON(rxdesc != (gmacdev->rx_desc + rxnext));
 	gmacdev->rx_busy = (rxnext + 1) & (gmacdev->rx_desc_count - 1);
@@ -2456,11 +1888,11 @@ static inline void nss_gmac_reset_rx_qptr(nss_gmac_dev *gmacdev)
  * @param[in] pointer to nss_gmac_dev.
  * @return returns void.
  */
-static inline void nss_gmac_clear_interrupt(nss_gmac_dev *gmacdev)
+static inline void nss_gmac_clear_interrupt(struct nss_gmac_dev *gmacdev)
 {
 	uint32_t data;
-	data = nss_gmac_read_reg((uint32_t *)gmacdev->dma_base, DmaStatus);
-	nss_gmac_write_reg((uint32_t *)gmacdev->dma_base, DmaStatus, data);
+	data = readl_relaxed((unsigned char *)gmacdev->dma_base + DmaStatus);
+	writel_relaxed(data, (unsigned char *)gmacdev->dma_base + DmaStatus);
 }
 
 
@@ -2469,7 +1901,7 @@ static inline void nss_gmac_clear_interrupt(nss_gmac_dev *gmacdev)
  * @param[in] pointer to nss_gmac_dev.
  * @return 0 upon success. Error code upon failure.
  */
-static inline uint32_t nss_gmac_get_interrupt_type(nss_gmac_dev *gmacdev)
+static inline uint32_t nss_gmac_get_interrupt_type(struct nss_gmac_dev *gmacdev)
 {
 	uint32_t interrupts = 0;
 
@@ -2489,9 +1921,9 @@ static inline uint32_t nss_gmac_get_interrupt_type(nss_gmac_dev *gmacdev)
  * @param[in] pointer to nss_gmac_dev.
  * @return 0 upon success. Error code upon failure.
  */
-static inline uint32_t nss_gmac_get_interrupt_mask(nss_gmac_dev *gmacdev)
+static inline uint32_t nss_gmac_get_interrupt_mask(struct nss_gmac_dev *gmacdev)
 {
-	return (nss_gmac_read_reg((uint32_t *)gmacdev->dma_base, DmaInterrupt));
+	return nss_gmac_read_reg((uint32_t *)gmacdev->dma_base, DmaInterrupt);
 }
 
 
@@ -2501,7 +1933,7 @@ static inline uint32_t nss_gmac_get_interrupt_mask(nss_gmac_dev *gmacdev)
  * @param[in] bit mask of interrupts to be enabled.
  * @return returns void.
  */
-static inline void nss_gmac_enable_interrupt(nss_gmac_dev *gmacdev,
+static inline void nss_gmac_enable_interrupt(struct nss_gmac_dev *gmacdev,
 					     uint32_t interrupts)
 {
 	nss_gmac_write_reg((uint32_t *)gmacdev->dma_base, DmaInterrupt,
@@ -2514,7 +1946,7 @@ static inline void nss_gmac_enable_interrupt(nss_gmac_dev *gmacdev,
  * @param[in] pointer to nss_gmac_dev.
  * @return returns void.
  */
-static inline void nss_gmac_disable_mac_interrupt(nss_gmac_dev *gmacdev)
+static inline void nss_gmac_disable_mac_interrupt(struct nss_gmac_dev *gmacdev)
 {
 	nss_gmac_write_reg((uint32_t *)gmacdev->mac_base, GmacInterruptMask,
 			   0xFFFFFFFF);
@@ -2529,7 +1961,7 @@ static inline void nss_gmac_disable_mac_interrupt(nss_gmac_dev *gmacdev)
  * @note This function disabled all the interrupts, if you want to disable a particular interrupt then
  *  use nss_gmac_disable_interrupt().
  */
-static inline void nss_gmac_disable_interrupt_all(nss_gmac_dev *gmacdev)
+static inline void nss_gmac_disable_interrupt_all(struct nss_gmac_dev *gmacdev)
 {
 	nss_gmac_write_reg((uint32_t *)gmacdev->dma_base, DmaInterrupt,
 			   DmaIntDisable);
@@ -2544,31 +1976,17 @@ static inline void nss_gmac_disable_interrupt_all(nss_gmac_dev *gmacdev)
  * @param[in] bit mask for interrupts to be disabled.
  * @return returns void.
  */
-static inline void nss_gmac_disable_interrupt(nss_gmac_dev *gmacdev,
+static inline void nss_gmac_disable_interrupt(struct nss_gmac_dev *gmacdev,
 					      uint32_t interrupts)
 {
-	nss_gmac_clear_reg_bits((uint32_t *)gmacdev->dma_base, DmaInterrupt,
-				interrupts);
+	uint32_t data = 0;
+	data = ~interrupts & readl_relaxed((unsigned char *)gmacdev->dma_base + DmaInterrupt);
+	writel_relaxed(data, (unsigned char *)gmacdev->dma_base + DmaInterrupt);
 }
 
 
-/**
- * Read interrupt status
- * @param[in] pointer to nss_gmac_dev.
- * @return returns bitmask of pending interrupts
- */
-static inline uint32_t nss_gmac_check_interrupt(nss_gmac_dev *gmacdev)
-{
-	uint32_t int_status;
-
-	int_status =
-	    nss_gmac_read_reg((uint32_t *)gmacdev->dma_base, DmaStatus);
-
-	return int_status;
-}
-
-void nss_gmac_enable_dma_rx(nss_gmac_dev *gmacdev);
-void nss_gmac_enable_dma_tx(nss_gmac_dev *gmacdev);
+void nss_gmac_enable_dma_rx(struct nss_gmac_dev *gmacdev);
+void nss_gmac_enable_dma_tx(struct nss_gmac_dev *gmacdev);
 
 
 /**
@@ -2578,7 +1996,7 @@ void nss_gmac_enable_dma_tx(nss_gmac_dev *gmacdev);
  * @param[in] pointer to nss_gmac_dev.
  * @return returns void.
  */
-static inline void nss_gmac_resume_dma_tx(nss_gmac_dev *gmacdev)
+static inline void nss_gmac_resume_dma_tx(struct nss_gmac_dev *gmacdev)
 {
 	nss_gmac_write_reg((uint32_t *)gmacdev->dma_base, DmaTxPollDemand, 0);
 }
@@ -2591,107 +2009,21 @@ static inline void nss_gmac_resume_dma_tx(nss_gmac_dev *gmacdev)
  * @param[in] pointer to nss_gmac_dev.
  * @return returns void.
  */
-static inline void nss_gmac_resume_dma_rx(nss_gmac_dev *gmacdev)
+static inline void nss_gmac_resume_dma_rx(struct nss_gmac_dev *gmacdev)
 {
 	nss_gmac_write_reg((uint32_t *)gmacdev->dma_base, DmaRxPollDemand, 0);
 }
 
-void nss_gmac_take_desc_ownership(DmaDesc *desc);
-void nss_gmac_take_desc_ownership_rx(nss_gmac_dev *gmacdev);
-void nss_gmac_take_desc_ownership_tx(nss_gmac_dev *gmacdev);
-void nss_gmac_disable_dma_tx(nss_gmac_dev *gmacdev);
-void nss_gmac_disable_dma_rx(nss_gmac_dev *gmacdev);
-
-/**
- * This function indicates whether extended status is available in the RDES0.
- * Any function which accesses the fields of extended status register must
- * ensure a check on this has been made.
- * Extended status present indicates that the RDES4 need to be probed
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] uint32_t status field of the corresponding descriptor.
- * @return returns TRUE or FALSE.
- */
-static inline bool nss_gmac_is_ext_status(nss_gmac_dev *gmacdev,
-					  uint32_t status)
-{
-	return ((status & DescRxEXTsts) != 0);
-}
-
-
-/**
- * This function returns true if the IP header checksum bit is set in
- * the extended status. Valid only when enhaced status available is set
- * in RDES0 bit 0.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] uint32_t status field of the corresponding descriptor.
- * @return returns TRUE or FALSE.
- */
-static inline bool nss_gmac_ES_is_IP_header_error(nss_gmac_dev *gmacdev,
-						  uint32_t ext_status)
-{
-	return ((ext_status & DescRxIpHeaderError) != 0);
-}
-
-
-/**
- * This function returns true if the Checksum is bypassed in the hardware.
- * Valid only when enhaced status available is set in RDES0 bit 0.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] uint32_t status field of the corresponding descriptor.
- * @return returns TRUE or FALSE.
- */
-static inline bool nss_gmac_ES_is_rx_checksum_bypassed(nss_gmac_dev *gmacdev,
-						       uint32_t ext_status)
-{
-	return ((ext_status & DescRxChkSumBypass) != 0);
-}
-
-
-/**
- * This function returns true if payload checksum error
- * (UDP/TCP/ICMP checksum error) is set in the extended status.
- * Valid only when enhaced status available is set in RDES0 bit 0.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] uint32_t status field of the corresponding descriptor.
- * @return returns TRUE or FALSE.
- */
-static inline bool nss_gmac_ES_is_IP_payload_error(nss_gmac_dev *gmacdev,
-						   uint32_t ext_status)
-{
-	return ((ext_status & DescRxIpPayloadError) != 0);
-}
-
-/*******************PMT APIs***************************************/
-void nss_gmac_pmt_int_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_pmt_int_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_power_down_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_power_down_disable(nss_gmac_dev *gmacdev);
-void nss_gmac_magic_packet_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_wakeup_frame_enable(nss_gmac_dev *gmacdev);
-void nss_gmac_pmt_unicast_enable(nss_gmac_dev *gmacdev);
-bool nss_gmac_is_magic_packet_received(nss_gmac_dev *gmacdev);
-bool nss_gmac_is_wakeup_frame_received(nss_gmac_dev *gmacdev);
-void nss_gmac_write_wakeup_frame_register(nss_gmac_dev *gmacdev,
-					  uint32_t *filter_contents);
+void nss_gmac_take_desc_ownership(struct DmaDesc *desc);
+void nss_gmac_take_desc_ownership_rx(struct nss_gmac_dev *gmacdev);
+void nss_gmac_take_desc_ownership_tx(struct nss_gmac_dev *gmacdev);
+void nss_gmac_disable_dma_tx(struct nss_gmac_dev *gmacdev);
+void nss_gmac_disable_dma_rx(struct nss_gmac_dev *gmacdev);
 
 /*******************MMC APIs***************************************/
-void nss_gmac_mmc_counters_stop(nss_gmac_dev *gmacdev);
-void nss_gmac_mmc_counters_resume(nss_gmac_dev *gmacdev);
-void nss_gmac_mmc_counters_set_selfclear(nss_gmac_dev *gmacdev);
-void nss_gmac_mmc_counters_reset_selfclear(nss_gmac_dev *gmacdev);
-void nss_gmac_mmc_counters_disable_rollover(nss_gmac_dev *gmacdev);
-void nss_gmac_mmc_counters_enable_rollover(nss_gmac_dev *gmacdev);
-uint32_t nss_gmac_read_mmc_counter(nss_gmac_dev *gmacdev, uint32_t counter);
-uint32_t nss_gmac_read_mmc_rx_int_status(nss_gmac_dev *gmacdev);
-uint32_t nss_gmac_read_mmc_tx_int_status(nss_gmac_dev *gmacdev);
-void nss_gmac_disable_mmc_tx_interrupt(nss_gmac_dev *gmacdev, uint32_t mask);
-void nss_gmac_enable_mmc_tx_interrupt(nss_gmac_dev *gmacdev, uint32_t mask);
-void nss_gmac_disable_mmc_rx_interrupt(nss_gmac_dev *gmacdev, uint32_t mask);
-void nss_gmac_enable_mmc_rx_interrupt(nss_gmac_dev *gmacdev, uint32_t mask);
-void nss_gmac_enable_mmc_ipc_rx_interrupt(nss_gmac_dev *gmacdev,
-					  uint32_t mask);
-void nss_gmac_disable_mmc_ipc_rx_interrupt(nss_gmac_dev *gmacdev,
+void nss_gmac_disable_mmc_tx_interrupt(struct nss_gmac_dev *gmacdev, uint32_t mask);
+void nss_gmac_disable_mmc_rx_interrupt(struct nss_gmac_dev *gmacdev, uint32_t mask);
+void nss_gmac_disable_mmc_ipc_rx_interrupt(struct nss_gmac_dev *gmacdev,
 					   uint32_t mask);
-
 
 #endif /* End of file */

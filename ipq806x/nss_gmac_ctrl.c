@@ -147,243 +147,6 @@ uint32_t nss_gmac_wakeup_filter_config3[] = {
 	0x00000000	/* No significance of CRC for Filter2 and Filter3          */
 };
 
-
-/**
- * @brief Power down the gmac
- * @param[in] pointer to nss_gmac_dev.
- * @return void
- */
-void nss_gmac_linux_powerdown_mac(nss_gmac_dev *gmacdev)
-{
-	nss_gmac_info(gmacdev, "Put the GMAC to power down mode...");
-
-	/* Disable the Dma engines in tx path */
-	nss_gmac_disable_dma_tx(gmacdev);
-
-	/* Let ISR know that Mac is going to be in the power down mode */
-	gmacdev->gmac_power_down = 1;
-
-	/* allow any pending transmission to complete */
-	mdelay(10);
-
-	/* Disable Mac Tx */
-	nss_gmac_tx_disable(gmacdev);
-
-	/* Disable Mac Rx */
-	nss_gmac_rx_disable(gmacdev);
-
-	/* Allow any pending buffer to be read by host */
-	mdelay(10);
-
-	/* Disable the Dma in rx path */
-	nss_gmac_disable_dma_rx(gmacdev);
-
-	/* enable the power down mode */
-	/* nss_gmac_pmt_unicast_enable(gmacdev); */
-
-	/* prepare the gmac for magic packet reception
-	 * and wake up frame reception
-	 */
-	nss_gmac_magic_packet_enable(gmacdev);
-	nss_gmac_write_wakeup_frame_register(gmacdev,
-					     nss_gmac_wakeup_filter_config3);
-
-	nss_gmac_wakeup_frame_enable(gmacdev);
-
-	/* enable the Mac for reception */
-	nss_gmac_rx_enable(gmacdev);
-
-	/* Enable the assertion of PMT interrupt */
-	nss_gmac_pmt_int_enable(gmacdev);
-
-	/* enter the power down mode */
-	nss_gmac_power_down_enable(gmacdev);
-}
-
-/**
- * @brief Power up the gmac
- * @param[in] pointer to nss_gmac_dev.
- * @return void
- */
-void nss_gmac_linux_powerup_mac(nss_gmac_dev *gmacdev)
-{
-	/* Let ISR know that MAC is out of power down now */
-	gmacdev->gmac_power_down = 0;
-
-	if (nss_gmac_is_magic_packet_received(gmacdev)) {
-		nss_gmac_info(gmacdev, "GMAC wokeup due to Magic Pkt Received");
-	}
-
-	if (nss_gmac_is_wakeup_frame_received(gmacdev)) {
-		nss_gmac_info(gmacdev,
-			      "GMAC wokeup due to Wakeup Frame Received");
-	}
-
-	/* Disable the assertion of PMT interrupt */
-	nss_gmac_pmt_int_disable(gmacdev);
-
-	/* Enable the mac and Dma rx and tx paths */
-	nss_gmac_rx_enable(gmacdev);
-	nss_gmac_enable_dma_rx(gmacdev);
-
-	nss_gmac_tx_enable(gmacdev);
-	nss_gmac_enable_dma_tx(gmacdev);
-}
-
-
-/**
- * This sets up the transmit Descriptor queue in ring or chain mode.
- * This function is tightly coupled to the platform and operating system
- * Device is interested only after the descriptors are setup. Therefore this function
- * is not included in the device driver API. This function should be treated as an
- * example code to design the descriptor structures for ring mode or chain mode.
- * This function depends on the device structure for allocation consistent dma-able memory in case of linux.
- *	- Allocates the memory for the descriptors.
- *	- Initialize the Busy and Next descriptors indices to 0(Indicating first descriptor).
- *	- Initialize the Busy and Next descriptors to first descriptor address.
- * 	- Initialize the last descriptor with the endof ring in case of ring mode.
- *	- Initialize the descriptors in chain mode.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] pointer to device structure.
- * @param[in] number of descriptor expected in tx descriptor queue.
- * @param[in] whether descriptors to be created in RING mode or CHAIN mode.
- * @return 0 upon success. Error code upon failure.
- * @note This function fails if allocation fails for required number of descriptors
- * in Ring mode, but in chain mode function returns -ENOMEM in the process
- * of descriptor chain creation. once returned from this function user should
- * for gmacdev->tx_desc_count to see how many descriptors are there in the chain.
- * Should continue further only if the number of descriptors in the
- * chain meets the requirements.
- */
-static int32_t nss_gmac_setup_tx_desc_queue(nss_gmac_dev *gmacdev,
-					    struct device *dev,
-					    uint32_t no_of_desc,
-					    uint32_t desc_mode) __attribute__((unused));
-static int32_t nss_gmac_setup_tx_desc_queue(nss_gmac_dev *gmacdev,
-					    struct device *dev,
-					    uint32_t no_of_desc,
-					    uint32_t desc_mode)
-{
-	int32_t i;
-	DmaDesc *first_desc = NULL;
-	dma_addr_t dma_addr;
-	gmacdev->tx_desc_count = 0;
-
-	BUG_ON(desc_mode != RINGMODE);
-	BUG_ON((no_of_desc & (no_of_desc - 1)) != 0);
-
-	nss_gmac_info(gmacdev,
-		      "Total size of memory required for Tx Descriptors "
-		      "in Ring Mode = 0x%08x",
-		      (uint32_t) ((sizeof(DmaDesc) * no_of_desc)));
-
-	first_desc = dma_alloc_coherent(dev, sizeof(DmaDesc) * no_of_desc,
-					&dma_addr, GFP_KERNEL);
-	if (first_desc == NULL) {
-		nss_gmac_info(gmacdev,
-			      "Error in Tx Descriptors memory allocation");
-		return -ENOMEM;
-	}
-
-	gmacdev->tx_desc_count = no_of_desc;
-	gmacdev->tx_desc = first_desc;
-	gmacdev->tx_desc_dma = dma_addr;
-	nss_gmac_info(gmacdev, "Tx Descriptors in Ring Mode: "
-		      "No. of descriptors = %d base = 0x%08x dma = 0x%08x",
-		      no_of_desc, (uint32_t)first_desc, dma_addr);
-
-	for (i = 0; i < gmacdev->tx_desc_count; i++) {
-		nss_gmac_tx_desc_init_ring(gmacdev->tx_desc + i,
-					   i == (gmacdev->tx_desc_count - 1));
-	}
-
-	gmacdev->tx_next = 0;
-	gmacdev->tx_busy = 0;
-	gmacdev->tx_next_desc = gmacdev->tx_desc;
-	gmacdev->tx_busy_desc = gmacdev->tx_desc;
-	gmacdev->busy_tx_desc = 0;
-
-	return 0;
-}
-
-
-/**
- * This sets up the receive Descriptor queue in ring or chain mode.
- * This function is tightly coupled to the platform and operating system
- * Device is interested only after the descriptors are setup. Therefore this function
- * is not included in the device driver API. This function should be treated as an
- * example code to design the descriptor structures in ring mode or chain mode.
- * This function depends on the device structure for allocation of
- * consistent dma-able memory in case of linux.
- *	- Allocates the memory for the descriptors.
- *	- Initialize the Busy and Next descriptors indices to 0(Indicating first descriptor).
- *	- Initialize the Busy and Next descriptors to first descriptor address.
- * 	- Initialize the last descriptor with the endof ring in case of ring mode.
- *	- Initialize the descriptors in chain mode.
- * @param[in] pointer to nss_gmac_dev.
- * @param[in] pointer to device structure.
- * @param[in] number of descriptor expected in rx descriptor queue.
- * @param[in] whether descriptors to be created in RING mode or CHAIN mode.
- * @return 0 upon success. Error code upon failure.
- * @note This function fails if allocation fails for required number of descriptors
- * in Ring mode, but in chain mode function returns -ENOMEM in the process
- * of descriptor chain creation. once returned from this function user should for
- *gmacdev->rx_desc_count to see how many descriptors are there in the chain.
- * Should continue further only if the number of descriptors in the
- * chain meets the requirements.
- */
-static int32_t nss_gmac_setup_rx_desc_queue(nss_gmac_dev *gmacdev,
-					    struct device *dev,
-					    uint32_t no_of_desc,
-					    uint32_t desc_mode) __attribute__((unused));
-static int32_t nss_gmac_setup_rx_desc_queue(nss_gmac_dev *gmacdev,
-					    struct device *dev,
-					    uint32_t no_of_desc,
-					    uint32_t desc_mode)
-{
-	int32_t i;
-	DmaDesc *first_desc = NULL;
-	dma_addr_t dma_addr;
-	gmacdev->rx_desc_count = 0;
-
-	BUG_ON(desc_mode != RINGMODE);
-	BUG_ON((no_of_desc & (no_of_desc - 1)) != 0);
-
-	nss_gmac_info(gmacdev, "total size of memory required for "
-		      "Rx Descriptors in Ring Mode = 0x%08x",
-		      (uint32_t) ((sizeof(DmaDesc) * no_of_desc)));
-
-	first_desc = dma_alloc_coherent(dev, sizeof(DmaDesc) * no_of_desc,
-					&dma_addr, GFP_KERNEL);
-	if (first_desc == NULL) {
-		nss_gmac_info(gmacdev,
-			      "Error in Rx Descriptor Memory allocation in Ring mode");
-		return -ENOMEM;
-	}
-
-	gmacdev->rx_desc_count = no_of_desc;
-	gmacdev->rx_desc = first_desc;
-	gmacdev->rx_desc_dma = dma_addr;
-	nss_gmac_info(gmacdev,
-		      "Rx Descriptors in Ring Mode: No. of descriptors = %d "
-		      "base = 0x%08x dma = 0x%08x", no_of_desc,
-		      (uint32_t)first_desc, dma_addr);
-
-	for (i = 0; i < gmacdev->rx_desc_count; i++) {
-		nss_gmac_rx_desc_init_ring(gmacdev->rx_desc + i,
-					   i == (gmacdev->rx_desc_count - 1));
-	}
-
-	gmacdev->rx_next = 0;
-	gmacdev->rx_busy = 0;
-	gmacdev->rx_next_desc = gmacdev->rx_desc;
-	gmacdev->rx_busy_desc = gmacdev->rx_desc;
-	gmacdev->busy_rx_desc = 0;
-
-	return 0;
-}
-
-
 /**
  * This gives up the receive Descriptor queue in ring or chain mode.
  * This function is tightly coupled to the platform and operating system
@@ -405,10 +168,10 @@ static int32_t nss_gmac_setup_rx_desc_queue(nss_gmac_dev *gmacdev,
  * @note No referece should be made to descriptors once this function is called.
  * This function is invoked when the device is closed.
  */
-static void nss_gmac_giveup_rx_desc_queue(nss_gmac_dev *gmacdev,
+static void nss_gmac_giveup_rx_desc_queue(struct nss_gmac_dev *gmacdev,
 					  struct device *dev,
 					  uint32_t desc_mode) __attribute__((unused));
-static void nss_gmac_giveup_rx_desc_queue(nss_gmac_dev *gmacdev,
+static void nss_gmac_giveup_rx_desc_queue(struct nss_gmac_dev *gmacdev,
 					  struct device *dev,
 					  uint32_t desc_mode)
 {
@@ -429,12 +192,11 @@ static void nss_gmac_giveup_rx_desc_queue(nss_gmac_dev *gmacdev,
 		}
 	}
 
-	dma_free_coherent(dev, (sizeof(DmaDesc) *gmacdev->rx_desc_count),
-			  gmacdev->rx_desc, gmacdev->rx_desc_dma);
+	dma_free_coherent(dev, (sizeof(struct DmaDesc) * gmacdev->rx_desc_count)
+			 , gmacdev->rx_desc, gmacdev->rx_desc_dma);
 
-	nss_gmac_info(gmacdev,
-		      "Memory allocated %08x for Rx Desriptors (ring) "
-		      "is given back", (uint32_t)gmacdev->rx_desc);
+	netdev_dbg(gmacdev->netdev, "Memory allocated %08x for Rx Desriptors (ring) is given back"
+						, (uint32_t)gmacdev->rx_desc);
 
 	gmacdev->rx_desc = NULL;
 	gmacdev->rx_desc_dma = 0;
@@ -462,10 +224,10 @@ static void nss_gmac_giveup_rx_desc_queue(nss_gmac_dev *gmacdev,
  * @note No reference should be made to descriptors once this function is called.
  * This function is invoked when the device is closed.
  */
-static void nss_gmac_giveup_tx_desc_queue(nss_gmac_dev *gmacdev,
+static void nss_gmac_giveup_tx_desc_queue(struct nss_gmac_dev *gmacdev,
 					  struct device *dev,
 					  uint32_t desc_mode) __attribute__((unused));
-static void nss_gmac_giveup_tx_desc_queue(nss_gmac_dev *gmacdev,
+static void nss_gmac_giveup_tx_desc_queue(struct nss_gmac_dev *gmacdev,
 					  struct device *dev,
 					  uint32_t desc_mode)
 {
@@ -486,12 +248,11 @@ static void nss_gmac_giveup_tx_desc_queue(nss_gmac_dev *gmacdev,
 		}
 	}
 
-	dma_free_coherent(dev, (sizeof(DmaDesc) * gmacdev->tx_desc_count),
+	dma_free_coherent(dev, (sizeof(struct DmaDesc) * gmacdev->tx_desc_count),
 			  gmacdev->tx_desc, gmacdev->tx_desc_dma);
 
-	nss_gmac_info(gmacdev,
-		      "Memory allocated %08x for Tx Desriptors (ring) "
-		      "is given back", (uint32_t)gmacdev->tx_desc);
+	netdev_dbg(gmacdev->netdev, "Memory allocated %08x for Tx Desriptors (ring) is given back"
+						, (uint32_t)gmacdev->tx_desc);
 
 	gmacdev->tx_desc = NULL;
 	gmacdev->tx_desc_dma = 0;
@@ -503,7 +264,7 @@ static void nss_gmac_giveup_tx_desc_queue(nss_gmac_dev *gmacdev,
  * @param[in] pointer to nss_gmac_dev
  * @return void
  */
-void nss_gmac_tx_rx_desc_init(nss_gmac_dev *gmacdev)
+void nss_gmac_tx_rx_desc_init(struct nss_gmac_dev *gmacdev)
 {
 	int32_t i;
 
@@ -548,9 +309,9 @@ void nss_gmac_tx_rx_desc_init(nss_gmac_dev *gmacdev)
 struct rtnl_link_stats64 *nss_gmac_linux_get_stats64(struct net_device *netdev, struct rtnl_link_stats64
 						     *stats)
 {
-	nss_gmac_dev *gmacdev = NULL;
+	struct nss_gmac_dev *gmacdev = NULL;
 
-	gmacdev = (nss_gmac_dev *)netdev_priv(netdev);
+	gmacdev = (struct nss_gmac_dev *)netdev_priv(netdev);
 	BUG_ON(gmacdev == NULL);
 
 	spin_lock_bh(&gmacdev->stats_lock);
@@ -570,21 +331,20 @@ struct rtnl_link_stats64 *nss_gmac_linux_get_stats64(struct net_device *netdev, 
 static int32_t nss_gmac_linux_set_mac_address(struct net_device *netdev,
 					      void *macaddr)
 {
-	nss_gmac_dev *gmacdev = NULL;
+	struct nss_gmac_dev *gmacdev = NULL;
 	struct sockaddr *addr = (struct sockaddr *)macaddr;
 
-	gmacdev = (nss_gmac_dev *)netdev_priv(netdev);
+	gmacdev = (struct nss_gmac_dev *)netdev_priv(netdev);
 	BUG_ON(gmacdev == NULL);
 	BUG_ON(gmacdev->netdev != netdev);
 
-	nss_gmac_info(gmacdev, "%s: AddrFamily: %d, %0x:%0x:%0x:%0x:%0x:%0x",
-		      __FUNCTION__, addr->sa_family, addr->sa_data[0],
+	netdev_dbg(netdev, "%s: AddrFamily: %d, %0x:%0x:%0x:%0x:%0x:%0x",
+		      __func__, addr->sa_family, addr->sa_data[0],
 		      addr->sa_data[1], addr->sa_data[2], addr->sa_data[3],
 		      addr->sa_data[4], addr->sa_data[5]);
 
-	if (!is_valid_ether_addr(addr->sa_data)) {
+	if (!is_valid_ether_addr(addr->sa_data))
 		return -EADDRNOTAVAIL;
-	}
 
 	nss_gmac_set_mac_addr(gmacdev, GmacAddr0High, GmacAddr0Low,
 			      addr->sa_data);
@@ -609,7 +369,7 @@ static int32_t nss_gmac_linux_do_ioctl(struct net_device *netdev,
 				       struct ifreq *ifr, int32_t cmd)
 {
 	int32_t retval;
-	nss_gmac_dev *gmacdev = NULL;
+	struct nss_gmac_dev *gmacdev = NULL;
 	struct mii_ioctl_data *mii_data = if_mii(ifr);
 
 	struct ifr_data_struct {
@@ -625,30 +385,28 @@ static int32_t nss_gmac_linux_do_ioctl(struct net_device *netdev,
 
 	req = (struct ifr_data_struct *)ifr->ifr_data;
 
-	gmacdev = (nss_gmac_dev *)netdev_priv(netdev);
+	gmacdev = (struct nss_gmac_dev *)netdev_priv(netdev);
 	BUG_ON(gmacdev == NULL);
 	BUG_ON(gmacdev->netdev != netdev);
 
-	nss_gmac_info(gmacdev,
-		      "%s :: on device %s req->unit = %08x req->addr = %08x "
-		      "req->data = %08x cmd = %08x", __FUNCTION__, netdev->name,
-		      req->unit, req->addr, req->data, cmd);
+	netdev_dbg(netdev, "%s :: on device %s req->unit = %08x req->addr = %08x req->data = %08x cmd = %08x"
+		, __func__, netdev->name, req->unit, req->addr, req->data, cmd);
 
 	retval = 0;
 	switch (cmd) {
 	case SIOCGMIIPHY:
-		nss_gmac_info(gmacdev, "SIOCGMIIPHY: ");
+		netdev_dbg(netdev, "SIOCGMIIPHY: ");
 		mii_data->phy_id = gmacdev->phy_base;
 		break;
 
 	case SIOCSMIIREG:
-		nss_gmac_info(gmacdev, "SIOCSMIIREG: ");
+		netdev_dbg(netdev, "SIOCSMIIREG: ");
 		nss_gmac_mii_wr_reg(gmacdev, gmacdev->phy_base,
 			      (mii_data->reg_num & 0x1F), mii_data->val_in);
 		break;
 
 	case SIOCGMIIREG:
-		nss_gmac_info(gmacdev, "SIOCGMIIREG: ");
+		netdev_dbg(netdev, "SIOCGMIIREG: ");
 		mii_data->val_out = nss_gmac_mii_rd_reg(gmacdev,
 						 gmacdev->phy_base,
 						 (mii_data->reg_num & 0x1F));
@@ -656,7 +414,7 @@ static int32_t nss_gmac_linux_do_ioctl(struct net_device *netdev,
 
 	default:
 		retval = -EINVAL;
-		nss_gmac_info(gmacdev, "Unsupported ioctl");
+		netdev_dbg(netdev, "Unsupported ioctl");
 		break;
 	}
 
@@ -674,12 +432,12 @@ static int32_t nss_gmac_linux_do_ioctl(struct net_device *netdev,
  */
 static void nss_gmac_linux_set_rx_mode(struct net_device *netdev)
 {
-	nss_gmac_dev *gmacdev = NULL;
+	struct nss_gmac_dev *gmacdev = NULL;
 
-	gmacdev = (nss_gmac_dev *)netdev_priv(netdev);
+	gmacdev = (struct nss_gmac_dev *)netdev_priv(netdev);
 	BUG_ON(gmacdev == NULL);
 
-	nss_gmac_info(gmacdev, "%s: flags - 0x%x", __FUNCTION__, netdev->flags);
+	netdev_dbg(netdev, "%s: flags - 0x%x", __func__, netdev->flags);
 
 	/* Check for Promiscuous and All Multicast modes */
 	if (netdev->flags & IFF_PROMISC) {
@@ -687,11 +445,10 @@ static void nss_gmac_linux_set_rx_mode(struct net_device *netdev)
 	} else {
 		nss_gmac_promisc_disable(gmacdev);
 
-		if (netdev->flags & IFF_ALLMULTI) {
+		if (netdev->flags & IFF_ALLMULTI)
 			nss_gmac_multicast_enable(gmacdev);
-		} else {
+		else
 			nss_gmac_multicast_disable(gmacdev);
-		}
 	}
 }
 
@@ -705,32 +462,30 @@ static void nss_gmac_linux_set_rx_mode(struct net_device *netdev)
 static int32_t nss_gmac_set_features(struct net_device *netdev,
 					       netdev_features_t features)
 {
-	nss_gmac_dev *gmacdev = NULL;
+	struct nss_gmac_dev *gmacdev = NULL;
 	netdev_features_t changed;
 
-	gmacdev = (nss_gmac_dev *)netdev_priv(netdev);
+	gmacdev = (struct nss_gmac_dev *)netdev_priv(netdev);
 	BUG_ON(gmacdev == NULL);
 
 	changed = features ^ netdev->features;
-	if (!(changed & (NETIF_F_RXCSUM | NETIF_F_HW_CSUM | NETIF_F_GRO))) {
+	if (!(changed & (NETIF_F_RXCSUM | NETIF_F_HW_CSUM | NETIF_F_GRO)))
 		return 0;
-	}
 
 	if (changed & NETIF_F_RXCSUM) {
-		if (features & NETIF_F_RXCSUM) {
+		if (features & NETIF_F_RXCSUM)
 			test_and_set_bit(__NSS_GMAC_RXCSUM, &gmacdev->flags);
-		} else {
+		else
 			test_and_clear_bit(__NSS_GMAC_RXCSUM, &gmacdev->flags);
-		}
 		nss_gmac_ipc_offload_init(gmacdev);
 	}
 
 	if (changed & NETIF_F_GRO) {
 		if (!(features & NETIF_F_GRO)) {
 #if (LINUX_VERSION_CODE <= KERNEL_VERSION(3, 6, 0))
-			napi_gro_flush(gmacdev->napi);
+			napi_gro_flush(&gmacdev->napi);
 #else
-			napi_gro_flush(gmacdev->napi, false);
+			napi_gro_flush(&gmacdev->napi, false);
 #endif
 		}
 	}
@@ -762,7 +517,7 @@ static const struct net_device_ops nss_gmac_netdev_ops = {
  * @param[in] pointer to advertised features
  * @return void
  */
-static void nss_gmac_update_features(uint32_t *supp, uint32_t * adv)
+static void nss_gmac_update_features(uint32_t *supp, uint32_t *adv)
 {
 	*supp &= NSS_GMAC_SUPPORTED_FEATURES;
 	*adv &= NSS_GMAC_ADVERTISED_FEATURES;
@@ -779,14 +534,12 @@ static int32_t nss_gmac_phy_fixup(struct phy_device *phydev)
 	int32_t ret = 0;
 
 	/* Disable QCA Smart 802.3az in PHY */
-	if (nss_gmac_ath_phy_disable_smart_802az(phydev) != 0) {
+	if (nss_gmac_ath_phy_disable_smart_802az(phydev) != 0)
 		ret = -EFAULT;
-	}
 
 	/* Disable IEEE 802.3az in PHY */
-	if (nss_gmac_ath_phy_disable_802az(phydev) != 0) {
+	if (nss_gmac_ath_phy_disable_802az(phydev) != 0)
 		ret = -EFAULT;
-	}
 
 	return ret;
 }
@@ -804,7 +557,7 @@ static int32_t nss_gmac_of_get_pdata(struct device_node *np,
 				     struct msm_nss_gmac_platform_data *gmaccfg)
 {
 	uint8_t *maddr = NULL;
-	nss_gmac_dev *gmacdev = NULL;
+	struct nss_gmac_dev *gmacdev = NULL;
 	struct resource memres_devtree = {0};
 
 	gmacdev = netdev_priv(netdev);
@@ -824,13 +577,11 @@ static int32_t nss_gmac_of_get_pdata(struct device_node *np,
 	}
 
 	maddr = (uint8_t *)of_get_mac_address(np);
-	if (maddr) {
+	if (maddr)
 		memcpy(gmaccfg->mac_addr, maddr, ETH_ALEN);
-	}
 
-	if (of_address_to_resource(np, 0, &memres_devtree) != 0) {
+	if (of_address_to_resource(np, 0, &memres_devtree) != 0)
 		return -EFAULT;
-	}
 
 	netdev->base_addr = memres_devtree.start;
 
@@ -857,18 +608,18 @@ static int32_t nss_gmac_do_common_init(struct platform_device *pdev)
 	 */
 	common_device_node = of_find_node_by_name(NULL, NSS_GMAC_COMMON_DEVICE_NODE);
 	if (!common_device_node) {
-		nss_gmac_msg("Cannot find device tree node "NSS_GMAC_COMMON_DEVICE_NODE);
+		pr_info("Cannot find device tree node "NSS_GMAC_COMMON_DEVICE_NODE);
 		ret = -EFAULT;
 		goto nss_gmac_cmn_init_fail;
 	}
-		if (of_address_to_resource(common_device_node, 0, &res_nss_base) != 0) {
+	if (of_address_to_resource(common_device_node, 0, &res_nss_base) != 0) {
 		ret = -EFAULT;
 		goto nss_gmac_cmn_init_fail;
 	}
-		if (of_address_to_resource(common_device_node, 1, &res_qsgmii_base) != 0) {
+	if (of_address_to_resource(common_device_node, 1, &res_qsgmii_base) != 0) {
 		ret = -EFAULT;
 		goto nss_gmac_cmn_init_fail;
-		}
+	}
 	if (of_address_to_resource(common_device_node, 2, &res_clk_ctl_base) != 0) {
 		ret = -EFAULT;
 		goto nss_gmac_cmn_init_fail;
@@ -890,29 +641,29 @@ static int32_t nss_gmac_do_common_init(struct platform_device *pdev)
 	ctx.nss_base = (uint8_t *)ioremap_nocache(res_nss_base.start,
 						  resource_size(&res_nss_base));
 	if (!ctx.nss_base) {
-		nss_gmac_early_dbg("Error mapping NSS GMAC registers");
+		pr_info("Error mapping NSS GMAC registers");
 		ret = -EIO;
 		goto nss_gmac_cmn_init_fail;
 	}
-	nss_gmac_early_dbg("%s: NSS base ioremap OK.", __FUNCTION__);
+	pr_debug("%s: NSS base ioremap OK.", __func__);
 
 	ctx.qsgmii_base = (uint32_t *)ioremap_nocache(res_qsgmii_base.start,
 						      resource_size(&res_qsgmii_base));
 	if (!ctx.qsgmii_base) {
-		nss_gmac_early_dbg("Error mapping QSGMII registers");
+		pr_info("Error mapping QSGMII registers");
 		ret = -EIO;
 		goto nss_gmac_qsgmii_map_err;
 	}
-	nss_gmac_early_dbg("%s: QSGMII base ioremap OK, vaddr = 0x%p", __FUNCTION__, ctx.qsgmii_base);
+	pr_debug("%s: QSGMII base ioremap OK, vaddr = 0x%p", __func__, ctx.qsgmii_base);
 
 	ctx.clk_ctl_base = (uint32_t *)ioremap_nocache(res_clk_ctl_base.start,
 						       resource_size(&res_clk_ctl_base));
 	if (!ctx.clk_ctl_base) {
-		nss_gmac_early_dbg("Error mapping Clk control registers");
+		pr_info("Error mapping Clk control registers");
 		ret = -EIO;
 		goto nss_gmac_clkctl_map_err;
 	}
-	nss_gmac_early_dbg("%s: Clk control base ioremap OK, vaddr = 0x%p", __FUNCTION__, ctx.clk_ctl_base);
+	pr_debug("%s: Clk control base ioremap OK, vaddr = 0x%p", __func__, ctx.clk_ctl_base);
 
 	if (nss_gmac_common_init(&ctx) == 0) {
 		ret = 0;
@@ -929,7 +680,7 @@ nss_gmac_qsgmii_map_err:
 	ctx.nss_base = NULL;
 
 nss_gmac_cmn_init_fail:
-	nss_gmac_msg("%s: platform init fail\n", __FUNCTION__);
+	pr_info("%s: platform init fail\n", __func__);
 
 nss_gmac_cmn_init_ok:
 #ifdef CONFIG_OF
@@ -953,16 +704,15 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 {
 	struct net_device *netdev = NULL;
 	struct msm_nss_gmac_platform_data *gmaccfg = NULL;
-	nss_gmac_dev *gmacdev = NULL;
+	struct nss_gmac_dev *gmacdev = NULL;
 	int32_t ret = 0;
 	phy_interface_t phyif = 0;
 	uint8_t phy_id[MII_BUS_ID_SIZE + 3];
 
 	if (ctx.common_init_done == false) {
 		ret = nss_gmac_do_common_init(pdev);
-		if (ret != 0) {
+		if (ret != 0)
 			return ret;
-		}
 	}
 
 	/*
@@ -970,14 +720,14 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 	 * the private structure. This is mandatory as a 32 byte allignment
 	 * is required for the private data structure.
 	 */
-	netdev = alloc_etherdev(sizeof(nss_gmac_dev));
+	netdev = alloc_etherdev(sizeof(struct nss_gmac_dev));
 	if (!netdev) {
-		nss_gmac_early_dbg("%s: alloc_etherdev() failed", __FUNCTION__);
+		pr_info("%s: alloc_etherdev() failed", __func__);
 		return -ENOMEM;
 	}
 
 	gmacdev = netdev_priv(netdev);
-	memset((void *)gmacdev, 0, sizeof(nss_gmac_dev));
+	memset((void *)gmacdev, 0, sizeof(struct nss_gmac_dev));
 
 	spin_lock_init(&gmacdev->stats_lock);
 	spin_lock_init(&gmacdev->slock);
@@ -1011,13 +761,11 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 	gmacdev->phy_base = gmaccfg->phy_mdio_addr;
 	gmacdev->rgmii_delay = gmaccfg->rgmii_delay;
 
-	if (ctx.socver == 0) {
+	if (ctx.socver == 0)
 		ctx.socver = gmaccfg->socver;
-	}
 
-	if (gmaccfg->poll_required) {
+	if (gmaccfg->poll_required)
 		test_and_set_bit(__NSS_GMAC_LINKPOLL, &gmacdev->flags);
-	}
 
 	switch (gmaccfg->forced_speed) {
 	case SPEED_10:
@@ -1062,7 +810,7 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 	if (nss_gmac_attach(gmacdev, netdev->base_addr,
 			    pdev->resource[0].end - pdev->resource[0].start +
 			    1) < 0) {
-		nss_gmac_info(gmacdev, "attach failed for %s", netdev->name);
+		netdev_dbg(netdev, "attach failed for %s", netdev->name);
 		ret = -EIO;
 		goto nss_gmac_attach_fail;
 	}
@@ -1075,21 +823,21 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 
 		prop = of_get_property(np, "mdiobus", NULL);
 		if (!prop) {
-			nss_gmac_info(gmacdev, "cannot get 'mdiobus' property");
+			netdev_dbg(netdev, "cannot get 'mdiobus' property");
 			ret = -EIO;
 			goto mdiobus_init_fail;
 		}
 
 		mdio_node = of_find_node_by_phandle(be32_to_cpup(prop));
 		if (!mdio_node) {
-			nss_gmac_info(gmacdev, "cannot find mdio node by phandle");
+			netdev_dbg(netdev, "cannot find mdio node by phandle");
 			ret = -EIO;
 			goto mdiobus_init_fail;
 		}
 
 		mdio_plat = of_find_device_by_node(mdio_node);
 		if (!mdio_plat) {
-			nss_gmac_info(gmacdev, "cannot find platform device from mdio node");
+			netdev_dbg(netdev, "cannot find platform device from mdio node");
 			of_node_put(mdio_node);
 			ret = -EIO;
 			goto mdiobus_init_fail;
@@ -1097,7 +845,7 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 
 		gmacdev->miibus = dev_get_drvdata(&mdio_plat->dev);
 		if (!gmacdev->miibus) {
-			nss_gmac_info(gmacdev, "cannot get mii bus reference from device data");
+			netdev_dbg(netdev, "cannot get mii bus reference from device data");
 			of_node_put(mdio_node);
 			ret = -EIO;
 			goto mdiobus_init_fail;
@@ -1110,28 +858,28 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 
 		miidev = bus_find_device_by_name(&platform_bus_type, NULL, busid);
 		if (!miidev) {
-			nss_gmac_info(gmacdev, "mdio bus '%s' get FAIL.", busid);
+			netdev_dbg(netdev, "mdio bus '%s' get FAIL.", busid);
 			ret = -EIO;
 			goto mdiobus_init_fail;
 		}
 
 		gmacdev->miibus = dev_get_drvdata(miidev);
 		if (!gmacdev->miibus) {
-			nss_gmac_info(gmacdev, "mdio bus '%s' get FAIL.", busid);
+			netdev_dbg(netdev, "mdio bus '%s' get FAIL.", busid);
 			ret = -EIO;
 			goto mdiobus_init_fail;
 		}
 #endif
 
-		nss_gmac_info(gmacdev, "mdio bus '%s' OK.", gmacdev->miibus->id);
+		netdev_dbg(netdev, "mdio bus '%s' OK.", gmacdev->miibus->id);
 
-	} else 	if (gmacdev->emulation && (gmacdev->phy_mii_type == GMAC_INTF_RGMII)) {
+	} else if (gmacdev->emulation && (gmacdev->phy_mii_type == GMAC_INTF_RGMII)) {
 		if (nss_gmac_init_mdiobus(gmacdev) != 0) {
-			nss_gmac_info(gmacdev, "mdio bus register FAIL for emulation.");
+			netdev_dbg(netdev, "mdio bus register FAIL for emulation.");
 			ret = -EIO;
 			goto mdiobus_init_fail;
 		}
-		nss_gmac_info(gmacdev, "mdio bus '%s' register OK for emulation.",gmacdev->miibus->id);
+		netdev_dbg(netdev, "mdio bus '%s' register OK for emulation.", gmacdev->miibus->id);
 	}
 
 	/*
@@ -1141,7 +889,7 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 		memcpy(netdev->dev_addr, &gmaccfg->mac_addr, ETH_ALEN);
 	} else {
 		random_ether_addr(netdev->dev_addr);
-		nss_gmac_msg("GMAC%d(%p) Invalid MAC@ - using %02x:%02x:%02x:%02x:%02x:%02x",
+		pr_info("GMAC%d(%p) Invalid MAC@ - using %02x:%02x:%02x:%02x:%02x:%02x",
 			gmacdev->macid, gmacdev,
 			*netdev->dev_addr, *netdev->dev_addr+1, *netdev->dev_addr+2,
 			*netdev->dev_addr+3, *netdev->dev_addr+4, *netdev->dev_addr+5);
@@ -1175,11 +923,11 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 	/* register PHY fixup */
 	if (gmacdev->phy_base != NSS_GMAC_NO_MDIO_PHY) {
 		ret = phy_register_fixup((const char *)phy_id,
-		    		  NSS_GMAC_PHY_FIXUP_UID,
-				  NSS_GMAC_PHY_FIXUP_MASK,
-				  &nss_gmac_phy_fixup);
+				NSS_GMAC_PHY_FIXUP_UID,
+				NSS_GMAC_PHY_FIXUP_MASK,
+				&nss_gmac_phy_fixup);
 		if (ret	!= 0) {
-			nss_gmac_info(gmacdev, "PHY fixup register Error.");
+			netdev_dbg(netdev, "PHY fixup register Error.");
 			goto nss_gmac_phy_attach_fail;
 		}
 	}
@@ -1195,21 +943,21 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 #endif
 
 		if (IS_ERR_OR_NULL(gmacdev->phydev)) {
-			nss_gmac_info(gmacdev, "PHY %s attach FAIL", phy_id);
+			netdev_dbg(netdev, "PHY %s attach FAIL", phy_id);
 			ret = -EIO;
 			goto nss_gmac_phy_attach_fail;
 		}
 
 		nss_gmac_update_features(&(gmacdev->phydev->supported), &(gmacdev->phydev->advertising));
 		gmacdev->phydev->irq = PHY_POLL;
-		nss_gmac_info(gmacdev, "PHY %s attach OK", phy_id);
+		netdev_dbg(netdev, "PHY %s attach OK", phy_id);
 
 		/* reset corresponding Phy */
 		nss_gmac_reset_phy(gmacdev, gmacdev->phy_base);
 
 		if (gmacdev->phy_mii_type == GMAC_INTF_RGMII) {
 			/* RGMII Tx delay */
-			nss_gmac_info(gmacdev, "%s: Program RGMII Tx delay..... " , __FUNCTION__);
+			netdev_dbg(netdev, "%s: Program RGMII Tx delay..... " , __func__);
 			mdiobus_write(gmacdev->miibus, gmacdev->phy_base, 0x1D, 0x05);
 			mdiobus_write(gmacdev->miibus, gmacdev->phy_base, 0x1E, 0x100);
 			mdiobus_write(gmacdev->miibus, gmacdev->phy_base, 0x1D, 0x0B);
@@ -1217,9 +965,9 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 		}
 
 		/* XXX: Test code to verify if MDIO access is OK. Remove after bringup. */
-		nss_gmac_info(gmacdev, "%s MII_PHYSID1 - 0x%04x", netdev->name,
+		netdev_dbg(netdev, "%s MII_PHYSID1 - 0x%04x", netdev->name,
 		      nss_gmac_mii_rd_reg(gmacdev, gmacdev->phy_base, MII_PHYSID1));
-		nss_gmac_info(gmacdev, "%s MII_PHYSID2 - 0x%04x", netdev->name,
+		netdev_dbg(netdev, "%s MII_PHYSID2 - 0x%04x", netdev->name,
 		      nss_gmac_mii_rd_reg(gmacdev, gmacdev->phy_base, MII_PHYSID2));
 	} else if (gmacdev->phy_base != NSS_GMAC_NO_MDIO_PHY) {
 		/*
@@ -1231,7 +979,7 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 		gmacdev->phydev = phy_attach(netdev, (const char *)phy_id, phyif);
 #endif
 		if (IS_ERR_OR_NULL(gmacdev->phydev)) {
-			nss_gmac_info(gmacdev, "PHY %s attach FAIL", phy_id);
+			netdev_dbg(netdev, "PHY %s attach FAIL", phy_id);
 			ret = -EIO;
 			goto nss_gmac_phy_attach_fail;
 		}
@@ -1242,7 +990,7 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 
 	/* Register the network interface */
 	if (register_netdev(netdev)) {
-		nss_gmac_info(gmacdev, "Error registering netdevice %s",
+		netdev_dbg(netdev, "Error registering netdevice %s",
 			      netdev->name);
 		ret = -EFAULT;
 		goto nss_gmac_reg_fail;
@@ -1255,11 +1003,10 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 	netdev_change_features(netdev);
 	rtnl_unlock();
 
-	nss_gmac_info(gmacdev,
-		      "Initialized NSS GMAC%d interface %s: (base = 0x%lx, "
-		      "irq = %d, PhyId = %d, PollLink = %d)", gmacdev->macid,
-		      netdev->name, netdev->base_addr, netdev->irq,
-		      gmacdev->phy_base, test_bit(__NSS_GMAC_LINKPOLL, &gmacdev->flags));
+	netdev_dbg(netdev, "Initialized NSS GMAC%d interface %s: (base = 0x%lx, irq = %d, PhyId = %d, PollLink = %d)"
+			, gmacdev->macid, netdev->name, netdev->base_addr
+			, netdev->irq, gmacdev->phy_base
+			, test_bit(__NSS_GMAC_LINKPOLL, &gmacdev->flags));
 
 #ifdef CONFIG_OF
 	if (pdev->dev.of_node) {
@@ -1278,9 +1025,8 @@ nss_gmac_reg_fail:
 	}
 
 nss_gmac_phy_attach_fail:
-	if (gmacdev->emulation) {
+	if (gmacdev->emulation)
 		nss_gmac_deinit_mdiobus(gmacdev);
-	}
 
 mdiobus_init_fail:
 	nss_gmac_detach(gmacdev);
@@ -1306,11 +1052,11 @@ nss_gmac_attach_fail:
 static int nss_gmac_remove(struct platform_device *pdev)
 {
 	struct net_device *netdev = NULL;
-	nss_gmac_dev *gmacdev = NULL;
+	struct nss_gmac_dev *gmacdev = NULL;
 
 	gmacdev = ctx.nss_gmac[pdev->id];
 	if (!gmacdev) {
-		nss_gmac_early_dbg("Invalid GMAC");
+		pr_info("Invalid GMAC");
 		return -EINVAL;
 	}
 
@@ -1321,9 +1067,8 @@ static int nss_gmac_remove(struct platform_device *pdev)
 		gmacdev->phydev = NULL;
 	}
 
-	if (gmacdev->emulation) {
+	if (gmacdev->emulation)
 		nss_gmac_deinit_mdiobus(gmacdev);
-	}
 
 	nss_gmac_detach(gmacdev);
 	unregister_netdev(gmacdev->netdev);
@@ -1368,13 +1113,13 @@ int32_t __init nss_gmac_register_driver(void)
 
 	ctx.gmac_workqueue = create_singlethread_workqueue(NSS_GMAC_WORKQUEUE_NAME);
 	if (!ctx.gmac_workqueue) {
-		nss_gmac_msg("%s: cannot create workqueue.\n",
-			     __FUNCTION__);
+		pr_info("%s: cannot create workqueue.\n",
+			     __func__);
 		goto link_state_wq_fail;
 	}
 
 	if (platform_driver_register(&nss_gmac_drv) != 0) {
-		nss_gmac_msg("platform drv reg failure\n");
+		pr_info("platform drv reg failure\n");
 		goto drv_register_fail;
 	}
 
@@ -1395,7 +1140,7 @@ link_state_wq_fail:
 void nss_gmac_exit_network_interfaces(void)
 {
 	uint32_t i;
-	nss_gmac_dev *gmacdev;
+	struct nss_gmac_dev *gmacdev;
 
 	for (i = 0; i < NSS_MAX_GMACS; i++) {
 		gmacdev = ctx.nss_gmac[i];
@@ -1431,18 +1176,15 @@ void __exit nss_gmac_deregister_driver(void)
  */
 int __init nss_gmac_host_interface_init(void)
 {
-	nss_gmac_msg
-	    ("**********************************************************");
-	nss_gmac_msg("* Driver    :%s", nss_gmac_driver_string);
-	nss_gmac_msg("* Version   :%s", nss_gmac_driver_version);
-	nss_gmac_msg("* Copyright :%s", nss_gmac_copyright);
-	nss_gmac_msg
-	    ("**********************************************************");
+	pr_info("**********************************************************");
+	pr_info("* Driver    :%s", nss_gmac_driver_string);
+	pr_info("* Version   :%s", nss_gmac_driver_version);
+	pr_info("* Copyright :%s", nss_gmac_copyright);
+	pr_info("**********************************************************");
 
 	/* Initialize the Network dependent services */
-	if (nss_gmac_register_driver() != 0) {
+	if (nss_gmac_register_driver() != 0)
 		return -EFAULT;
-	}
 
 	return 0;
 }
