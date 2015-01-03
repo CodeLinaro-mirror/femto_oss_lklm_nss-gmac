@@ -898,13 +898,6 @@ static int32_t nss_gmac_do_common_init(struct platform_device *pdev)
 	}
 	nss_gmac_early_dbg("%s: Clk control base ioremap OK, vaddr = 0x%p", __FUNCTION__, ctx.clk_ctl_base);
 
-	ctx.tcsr_base = (uint32_t *)ioremap_nocache(IPQ806X_TCSR_BASE, IPQ806X_TCSR_SIZE);
-	if (!ctx.tcsr_base) {
-		nss_gmac_early_dbg("Error mapping msm_tcsr_base registers");
-		ret = -EIO;
-		goto nss_gmac_tcsr_map_err;
-	}
-
 	if (nss_gmac_common_init(&ctx) == 0) {
 		ret = 0;
 		ctx.common_init_done = true;
