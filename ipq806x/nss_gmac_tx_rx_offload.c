@@ -774,15 +774,22 @@ void nss_gmac_adjust_link(struct net_device *netdev)
 	mutex_lock(&gmacdev->link_mutex);
 	if (status == LINKUP && gmacdev->link_state == LINKDOWN)
 		nss_gmac_linkup(gmacdev);
-	else if (status == LINKDOWN && gmacdev->link_state == LINKUP)
-		nss_gmac_linkdown(gmacdev);
+	else if (status == LINKDOWN && gmacdev->link_state == LINKUP) {
+		/*
+		 * Process a link down notification only if
+		 * link polling is enabled via private flags.
+		 */
+		if (gmacdev->drv_flags & NSS_GMAC_PRIV_FLAG(LINKPOLL)) {
+			nss_gmac_linkdown(gmacdev);
+		}
+	}
 	mutex_unlock(&gmacdev->link_mutex);
 }
 
 void nss_gmac_start_up(struct nss_gmac_dev *gmacdev)
 {
 	if (test_bit(__NSS_GMAC_LINKPOLL, &gmacdev->flags)) {
-		if (!IS_ERR_OR_NULL(gmacdev->phydev)) {
+		if (!IS_ERR(gmacdev->phydev)) {
 			netdev_dbg(gmacdev->netdev, "%s: start phy 0x%x",
 					__func__, gmacdev->phydev->phy_id);
 			phy_start(gmacdev->phydev);
@@ -975,7 +982,7 @@ int nss_gmac_linux_close(struct net_device *netdev)
 	nss_gmac_disable_interrupt_all(gmacdev);
 	gmacdev->data_plane_ops->link_state(gmacdev->data_plane_ctx, 0);
 
-	if (!IS_ERR_OR_NULL(gmacdev->phydev))
+	if (!IS_ERR(gmacdev->phydev))
 		phy_stop(gmacdev->phydev);
 
 	test_and_clear_bit(__NSS_GMAC_UP, &gmacdev->flags);
