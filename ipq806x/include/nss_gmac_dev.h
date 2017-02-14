@@ -1,6 +1,6 @@
 /*
  **************************************************************************
- * Copyright (c) 2013-2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2017, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -1298,6 +1298,10 @@ enum mmc_enable {
 					   generated from rx counters   */
 	gmac_mmc_intr_mask_tx = 0x0110,	/* mask for interrupts
 					   generated from tx counters   */
+};
+
+enum mmc_config_reg {
+	gmac_mmc_cor = 0x00000004,		/* Set mmc counters Clear-on-Read */
 };
 
 enum mmc_ip_related {
