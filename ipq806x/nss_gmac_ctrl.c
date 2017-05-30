@@ -995,6 +995,7 @@ static int32_t nss_gmac_do_common_init(struct platform_device *pdev)
 	struct resource res_nss_base = {0};
 	struct resource res_qsgmii_base = {0};
 	struct resource res_clk_ctl_base = {0};
+	struct resource res_tlmm_base = {0};
 
 #ifdef CONFIG_OF
 	struct device_node *common_device_node = NULL;
@@ -1021,6 +1022,16 @@ static int32_t nss_gmac_do_common_init(struct platform_device *pdev)
 	}
 
 	/*
+	 * TLMM Base is optional so no error if it doesn't exist.  It is
+	 * only required on FSM90xx for RGMII
+	 */
+	if (of_address_to_resource(common_device_node, 3, &res_tlmm_base) != 0) {
+		res_tlmm_base.start = 0;
+		res_tlmm_base.end = 0;
+		res_tlmm_base.flags = 0;
+	}
+
+	/*
 	 * Enable clock control for MSM Boards with DT support
 	 */
 	ctx.msm_clk_ctl_enabled = !!of_machine_is_compatible("qcom,ipq8064");
@@ -1036,6 +1047,10 @@ static int32_t nss_gmac_do_common_init(struct platform_device *pdev)
 	res_clk_ctl_base.start = IPQ806X_CLK_CTL_PHYS;
 	res_clk_ctl_base.end = IPQ806X_CLK_CTL_PHYS + IPQ806X_CLK_CTL_SIZE - 1;
 	res_clk_ctl_base.flags = IORESOURCE_MEM;
+
+	res_tlmm_base.start = 0;
+	res_tlmm_base.end = 0;
+	res_tlmm_base.flags = 0;
 
 	/*
 	 * Enable clock control for MSM Boards without DT support
@@ -1072,11 +1087,32 @@ static int32_t nss_gmac_do_common_init(struct platform_device *pdev)
 	pr_debug("%s: Clk control base ioremap OK, vaddr = 0x%p\n", __func__,
 							ctx.clk_ctl_base);
 
+	/*
+	 * If the TLMM resource is available, map it
+	 */
+	if (res_tlmm_base.start == 0) {
+		ctx.tlmm_base = 0;
+	} else {
+		ctx.tlmm_base = (uint32_t *)ioremap_nocache(res_tlmm_base.start,
+						resource_size(&res_tlmm_base));
+		if (!ctx.tlmm_base) {
+			pr_info("Error mapping TLMM registers\n");
+			ret = -EIO;
+			goto nss_gmac_tlmm_map_err;
+		}
+		pr_debug("%s: TLMM base ioremap OK, vaddr = 0x%p\n", __func__,
+								ctx.tlmm_base);
+	}
+
 	if (nss_gmac_common_init(&ctx) == 0) {
 		ret = 0;
 		ctx.common_init_done = true;
 		goto nss_gmac_cmn_init_ok;
 	}
+
+nss_gmac_tlmm_map_err:
+	iounmap(ctx.clk_ctl_base);
+	ctx.clk_ctl_base = NULL;
 
 nss_gmac_clkctl_map_err:
 	iounmap(ctx.qsgmii_base);

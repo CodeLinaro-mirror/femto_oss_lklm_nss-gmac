@@ -282,6 +282,8 @@ struct nss_gmac_global_ctx {
 	uint32_t *qsgmii_base;
 	uint32_t *clk_ctl_base;		/* Base address of platform
 					   clock control registers */
+	uint32_t *tlmm_base;		/* Base address of platform
+					   TLMM registers */
 	uint32_t socver;		/* SOC version */
 	bool msm_clk_ctl_enabled;	/* Is MSM clock control initialization
 					   needed for this platform? */

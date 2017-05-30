@@ -1,6 +1,6 @@
 /*
  **************************************************************************
- * Copyright (c) 2014-2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2017, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -22,6 +22,21 @@
 #include <linux/phy.h>
 
 #include <msm_nss_macsec.h>
+
+/* TLMM Base Address*/
+#define TLMM_REG_BASE			0xFD510000
+#define TLMM_REG_LEN			0x00004000
+
+/* TLMM CSR Register Offsets */
+#define TLMM_RGMII_HDRV_CTL		0x2078
+#define TLMM_RGMII_PULL_CTL		0x207c
+
+/* TLMM HDRV Ctl Value */
+#define TLMM_RGMII_HDRV_CTL_SEL		0x0003ffff
+
+/* TLMM PULL Ctl Value */
+#define TLMM_RGMII_PULL_CTL_SEL		0x00000000
+
 
 /* NSS GMAC Base Addresses */
 #define NSS_GMAC0_BASE			0x37000000

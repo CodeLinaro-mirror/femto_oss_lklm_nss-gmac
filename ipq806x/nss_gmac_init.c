@@ -889,6 +889,41 @@ static void nss_gmac_clk_ctl_dev_init(struct nss_gmac_dev *gmacdev)
 	nss_gmac_clear_reg_bits(ctx->clk_ctl_base, GMAC_COREn_RESET(id), 0x1);
 }
 
+
+/**
+ * @brief TLMM Pin Mux Control for RGMII mode (FSM90xx)
+ *
+ * @param[in] nss_gmac_dev *
+ * @return void
+ */
+static void  nss_gmac_tlmm_csr_cfg(struct nss_gmac_dev *gmacdev)
+{
+	struct nss_gmac_global_ctx *ctx = gmacdev->ctx;
+	uint32_t val = 0;
+
+	if (!ctx->tlmm_base) {
+		return;
+	}
+
+	/*
+	 * Disable pull-ups on phy lines
+	 */
+	nss_gmac_write_reg(ctx->tlmm_base, TLMM_RGMII_PULL_CTL, TLMM_RGMII_PULL_CTL_SEL);
+
+	val = nss_gmac_read_reg(ctx->tlmm_base, TLMM_RGMII_PULL_CTL);
+	netdev_dbg(gmacdev->netdev, "%s: tlmm_base(0x%x) + TLMM_RGMII_PULL_CTL(%d)(0x%x): 0x%x\n",
+			__func__, (uint32_t)ctx->tlmm_base, gmacdev->macid, (uint32_t)TLMM_RGMII_PULL_CTL, val);
+
+	/*
+	 * Set mux to RGMII
+	 */
+	nss_gmac_write_reg(ctx->tlmm_base, TLMM_RGMII_HDRV_CTL, TLMM_RGMII_HDRV_CTL_SEL);
+
+	val = nss_gmac_read_reg(ctx->tlmm_base, TLMM_RGMII_HDRV_CTL);
+	netdev_dbg(gmacdev->netdev, "%s: tlmm_base(0x%x) + TLMM_RGMII_HDRV_CTL(%d)(0x%x): 0x%x\n",
+			__func__, (uint32_t)ctx->tlmm_base, gmacdev->macid, (uint32_t)TLMM_RGMII_HDRV_CTL, val);
+}
+
 /**
  * @brief GMAC device initializaton.
  * @param[in] nss_gmac_dev *
@@ -901,6 +936,16 @@ void nss_gmac_dev_init(struct nss_gmac_dev *gmacdev)
 	uint32_t id = gmacdev->macid;
 	uint32_t *nss_base = (uint32_t *)(gmacdev->ctx->nss_base);
 	struct nss_gmac_global_ctx *ctx = gmacdev->ctx;
+
+	if (of_machine_is_compatible("qcom,fsm9010")) {
+		/*
+		 * Configure the TLMM pin muxing/drive for RGMII Phy mode (if phy
+		 * is RGMII) (FSM90xx)
+		 */
+		if (gmacdev->phy_mii_type == PHY_INTERFACE_MODE_RGMII) {
+			nss_gmac_tlmm_csr_cfg(gmacdev);
+		}
+	}
 
 	/*
 	 * MSM Clock control initialization if needed in host driver for this platform
