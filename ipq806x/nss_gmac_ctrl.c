@@ -57,6 +57,7 @@
 
 #define NSS_GMAC_PHY_FIXUP_UID		0x004D0000
 #define NSS_GMAC_PHY_FIXUP_MASK		0xFFFF0000
+#define NSS_GMAC_PAYLOAD_HEADROOM 64
 
 /* Prototypes */
 
@@ -737,8 +738,6 @@ static uint32_t nss_gmac_tstamp_ioctl(struct net_device *netdev, struct ifreq *i
 	 */
 	if (cfg->rx_filter == HWTSTAMP_FILTER_ALL) {
 		if (!test_bit(__NSS_GMAC_TSTAMP, &gmacdev->flags)) {
-			/* Increase headroom for PTP/NTP timestamps */
-			netdev->needed_headroom += 32;
 			/* Create sysfs entries for timestamp registers */
 			nss_gmac_tstamp_sysfs_create(netdev);
 			if (nss_gmac_ts_enable(gmacdev)) {
@@ -1408,6 +1407,11 @@ static int32_t nss_gmac_probe(struct platform_device *pdev)
 
 	set_bit(__NSS_GMAC_RXCSUM, &gmacdev->flags);
 	nss_gmac_ipc_offload_init(gmacdev);
+
+	/*
+	 * Update needed headroom for potential headers added by NSS.
+	 */
+	netdev->needed_headroom = NSS_GMAC_PAYLOAD_HEADROOM;
 
 	/* Register the network interface */
 	if (register_netdev(netdev)) {
