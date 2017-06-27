@@ -271,8 +271,21 @@ static int nss_gmac_set_pauseparam(struct net_device *netdev,
 	 * If the link polling for this GMAC is disabled, we do not
 	 * attempt to make changes to the PHY settings.
 	 */
-	if (!test_bit(__NSS_GMAC_LINKPOLL, &gmacdev->flags))
+	if (!test_bit(__NSS_GMAC_LINKPOLL, &gmacdev->flags)) {
+		if (gmacdev->forced_speed != SPEED_UNKNOWN) {
+			if (gmacdev->pause & FLOW_CTRL_TX)
+				nss_gmac_tx_pause_enable(gmacdev);
+			else
+				nss_gmac_tx_pause_disable(gmacdev);
+
+			if (gmacdev->pause & FLOW_CTRL_RX)
+				nss_gmac_rx_pause_enable(gmacdev);
+			else
+				nss_gmac_rx_pause_disable(gmacdev);
+		}
+
 		return 0;
+	}
 
 	phydev = gmacdev->phydev;
 
