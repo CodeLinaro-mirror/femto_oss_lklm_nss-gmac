@@ -96,9 +96,7 @@
 					| ADVERTISED_100baseT_Full	\
 					| ADVERTISED_1000baseT_Full	\
 					| ADVERTISED_Autoneg		\
-					| ADVERTISED_TP			\
-					| ADVERTISED_Pause		\
-					| ADVERTISED_Asym_Pause)
+					| ADVERTISED_TP)
 
 /* MDIO address space register offsets */
 #define ATH_MII_MMD_ACCESS_CTRL				0xD
