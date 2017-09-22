@@ -900,8 +900,8 @@ static const struct net_device_ops nss_gmac_netdev_ops = {
  */
 static void nss_gmac_update_features(uint32_t *supp, uint32_t *adv)
 {
-	*supp &= NSS_GMAC_SUPPORTED_FEATURES;
-	*adv &= NSS_GMAC_ADVERTISED_FEATURES;
+	*supp |= NSS_GMAC_SUPPORTED_FEATURES;
+	*adv |= NSS_GMAC_ADVERTISED_FEATURES;
 }
 
 
