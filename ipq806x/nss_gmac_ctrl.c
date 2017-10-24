@@ -37,6 +37,7 @@
 #include <linux/workqueue.h>
 #include <linux/phy.h>
 #include <linux/net_tstamp.h>
+#include <asm/div64.h>
 
 #ifdef CONFIG_OF
 #include <linux/of.h>
@@ -563,7 +564,7 @@ static int nss_gmac_cadj(struct device *dev, struct device_attribute *attr, cons
 static int nss_gmac_fadj(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
 {
 	struct nss_gmac_dev *gmacdev = (struct nss_gmac_dev *)netdev_priv(to_net_dev(dev));
-	int64_t offset = 0;
+	uint64_t offset = 0;
 	uint64_t direction = 0;
 	uint32_t sec;
 	uint32_t nsec;
