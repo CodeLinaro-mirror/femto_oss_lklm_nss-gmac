@@ -121,22 +121,22 @@ static const struct nss_gmac_ethtool_stats gmac_gstrings_stats[] = {
  * @brief Array of strings describing NSS Host statistics
  */
 static const struct nss_gmac_ethtool_stats gmac_gstrings_host_stats[] = {
-	{"rx_prec0_be", NSS_GMAC_HOST_STAT(rx_per_prec[0])},
-	{"rx_prec1_af1", NSS_GMAC_HOST_STAT(rx_per_prec[1])},
-	{"rx_prec2_af2", NSS_GMAC_HOST_STAT(rx_per_prec[2])},
-	{"rx_prec3_af3", NSS_GMAC_HOST_STAT(rx_per_prec[3])},
-	{"rx_prec4_af4", NSS_GMAC_HOST_STAT(rx_per_prec[4])},
-	{"rx_prec5_ef", NSS_GMAC_HOST_STAT(rx_per_prec[5])},
-	{"rx_prec6_cs6", NSS_GMAC_HOST_STAT(rx_per_prec[6])},
-	{"rx_prec7_cs7", NSS_GMAC_HOST_STAT(rx_per_prec[7])},
-	{"tx_prec0_be", NSS_GMAC_HOST_STAT(tx_per_prec[0])},
-	{"tx_prec1_af1", NSS_GMAC_HOST_STAT(tx_per_prec[1])},
-	{"tx_prec2_af2", NSS_GMAC_HOST_STAT(tx_per_prec[2])},
-	{"tx_prec3_af3", NSS_GMAC_HOST_STAT(tx_per_prec[3])},
-	{"tx_prec4_af4", NSS_GMAC_HOST_STAT(tx_per_prec[4])},
-	{"tx_prec5_ef", NSS_GMAC_HOST_STAT(tx_per_prec[5])},
-	{"tx_prec6_cs6", NSS_GMAC_HOST_STAT(tx_per_prec[6])},
-	{"tx_prec7_cs7", NSS_GMAC_HOST_STAT(tx_per_prec[7])},
+	{"rx_prec0", NSS_GMAC_HOST_STAT(rx_per_prec[0])},
+	{"rx_prec1", NSS_GMAC_HOST_STAT(rx_per_prec[1])},
+	{"rx_prec2", NSS_GMAC_HOST_STAT(rx_per_prec[2])},
+	{"rx_prec3", NSS_GMAC_HOST_STAT(rx_per_prec[3])},
+	{"rx_prec4", NSS_GMAC_HOST_STAT(rx_per_prec[4])},
+	{"rx_prec5", NSS_GMAC_HOST_STAT(rx_per_prec[5])},
+	{"rx_prec6", NSS_GMAC_HOST_STAT(rx_per_prec[6])},
+	{"rx_prec7", NSS_GMAC_HOST_STAT(rx_per_prec[7])},
+	{"tx_prec0", NSS_GMAC_HOST_STAT(tx_per_prec[0])},
+	{"tx_prec1", NSS_GMAC_HOST_STAT(tx_per_prec[1])},
+	{"tx_prec2", NSS_GMAC_HOST_STAT(tx_per_prec[2])},
+	{"tx_prec3", NSS_GMAC_HOST_STAT(tx_per_prec[3])},
+	{"tx_prec4", NSS_GMAC_HOST_STAT(tx_per_prec[4])},
+	{"tx_prec5", NSS_GMAC_HOST_STAT(tx_per_prec[5])},
+	{"tx_prec6", NSS_GMAC_HOST_STAT(tx_per_prec[6])},
+	{"tx_prec7", NSS_GMAC_HOST_STAT(tx_per_prec[7])},
 };
 
 /**
