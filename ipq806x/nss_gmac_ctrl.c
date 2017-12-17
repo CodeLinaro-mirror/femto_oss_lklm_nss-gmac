@@ -37,6 +37,7 @@
 #include <linux/workqueue.h>
 #include <linux/phy.h>
 #include <linux/net_tstamp.h>
+#include <asm/div64.h>
 
 #ifdef CONFIG_OF
 #include <linux/of.h>
@@ -138,6 +139,27 @@ uint32_t nss_gmac_wakeup_filter_config3[] = {
 	0x7eED0000,	/* No significance of CRC for Filter0,
 			   Filter1 CRC is 0x7EED,                             */
 	0x00000000	/* No significance of CRC for Filter2 and Filter3     */
+};
+
+/**
+ * Sysctl flag objects for enabling/resetting per-precedence stats
+ */
+static struct ctl_table gmac_table[] = {
+	{
+		.procname       = "per_prec_stats_enable",
+		.data           = &ctx.nss_gmac_per_prec_stats_enable,
+		.maxlen         = sizeof(int),
+		.mode           = 0644,
+		.proc_handler   = nss_gmac_per_prec_stats_enable_handler
+	},
+	{
+		.procname       = "per_prec_stats_reset",
+		.data           = &ctx.nss_gmac_per_prec_stats_reset,
+		.maxlen         = sizeof(int),
+		.mode           = 0644,
+		.proc_handler   = nss_gmac_per_prec_stats_reset_handler
+	},
+	{}
 };
 
 /**
@@ -563,7 +585,7 @@ static int nss_gmac_cadj(struct device *dev, struct device_attribute *attr, cons
 static int nss_gmac_fadj(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
 {
 	struct nss_gmac_dev *gmacdev = (struct nss_gmac_dev *)netdev_priv(to_net_dev(dev));
-	int64_t offset = 0;
+	uint64_t offset = 0;
 	uint64_t direction = 0;
 	uint32_t sec;
 	uint32_t nsec;
@@ -1072,11 +1094,25 @@ static int32_t nss_gmac_do_common_init(struct platform_device *pdev)
 	pr_debug("%s: Clk control base ioremap OK, vaddr = 0x%p\n", __func__,
 							ctx.clk_ctl_base);
 
+	ctx.gmac_ctl_table_header = register_net_sysctl(&init_net,
+							"net/gmac",
+							gmac_table);
+
+	if (!ctx.gmac_ctl_table_header) {
+		pr_info("Unable to register GMAC sysctl table\n");
+		goto nss_gmac_clkctl_map_err;
+	}
+
 	if (nss_gmac_common_init(&ctx) == 0) {
 		ret = 0;
 		ctx.common_init_done = true;
 		goto nss_gmac_cmn_init_ok;
 	}
+
+	/* If we are reaching here then something has gone wrong.
+	 * We need to unregister the sysctl table in the case.
+	 */
+	unregister_net_sysctl_table(ctx.gmac_ctl_table_header);
 
 nss_gmac_clkctl_map_err:
 	iounmap(ctx.qsgmii_base);
