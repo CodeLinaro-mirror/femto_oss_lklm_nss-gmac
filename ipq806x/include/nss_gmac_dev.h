@@ -1,6 +1,6 @@
 /*
  **************************************************************************
- * Copyright (c) 2013-2017, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2018, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -117,10 +117,10 @@
 #define NSS_GMAC_PRECEDENCE_MAX 8
 
 static const uint8_t nss_gmac_driver_string[] =
-	"NSS GMAC Driver for RTL v" NSS_GMAC_RTL_VER;
+	"NSS GMAC Driver - RTL v" NSS_GMAC_RTL_VER;
 static const uint8_t nss_gmac_driver_version[] = "1.0";
 static const uint8_t nss_gmac_copyright[] =
-	"Copyright (c) 2013-2016 The Linux Foundation. All rights reserved.";
+	"Copyright (c) 2013-2018 The Linux Foundation. All rights reserved.";
 
 /**
  * @brief DMA Descriptor Structure

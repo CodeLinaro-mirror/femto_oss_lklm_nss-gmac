@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013-2017, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2018, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -256,8 +256,8 @@ static void nss_gmac_get_ethtool_stats(struct net_device *netdev,
 static void nss_gmac_get_drvinfo(struct net_device *dev,
 						struct ethtool_drvinfo *info)
 {
-	strlcpy(info->driver, nss_gmac_driver_string, DRVINFO_LEN);
-	strlcpy(info->version, nss_gmac_driver_version, DRVINFO_LEN);
+	strlcpy(info->driver, nss_gmac_driver_string, sizeof(info->driver));
+	strlcpy(info->version, nss_gmac_driver_version, sizeof(info->version));
 	strlcpy(info->bus_info, "NSS", ETHTOOL_BUSINFO_LEN);
 	info->n_priv_flags = __NSS_GMAC_PRIV_FLAG_MAX;
 }
@@ -514,25 +514,17 @@ static int32_t nss_gmac_set_settings(struct net_device *netdev,
 		return -EPERM;
 
 	phydev = gmacdev->phydev;
+	if (!phydev) {
+		return -EPERM;
+	}
 
-	mutex_lock(&gmacdev->link_mutex);
-	nss_gmac_linkdown(gmacdev);
-	mutex_unlock(&gmacdev->link_mutex);
-
-	phydev->advertising = ecmd->advertising;
-	phydev->autoneg = ecmd->autoneg;
-
-	phydev->speed = ethtool_cmd_speed(ecmd);
-	phydev->duplex = ecmd->duplex;
-
-	if (ecmd->autoneg == AUTONEG_ENABLE)
+	if (ecmd->autoneg == AUTONEG_ENABLE) {
 		set_bit(__NSS_GMAC_AUTONEG, &gmacdev->flags);
-	else
+	} else {
 		clear_bit(__NSS_GMAC_AUTONEG, &gmacdev->flags);
+	}
 
-	genphy_config_aneg(phydev);
-
-	return 0;
+	return phy_ethtool_sset(phydev, ecmd);
 }
 
 /**
