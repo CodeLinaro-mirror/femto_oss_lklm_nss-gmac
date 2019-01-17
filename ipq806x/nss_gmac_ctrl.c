@@ -1,6 +1,6 @@
 /*
  **************************************************************************
- * Copyright (c) 2013-2017, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2017, 2019, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -1521,6 +1521,34 @@ static struct platform_driver nss_gmac_drv = {
 		  },
 };
 
+/**
+ * @brief Function to enable GMAC Timestamping feature from another module
+ * @return Returns 0 on success Error code on failure.
+ */
+int32_t nss_gmac_tstamp_enable()
+{
+	struct nss_gmac_dev *gmacdev = ctx.nss_gmac[NSS_GMAC_DEFAULT_MACID];
+	struct net_device *netdev;
+
+	if (!gmacdev) {
+		return -EINVAL;
+	}
+
+	netdev = gmacdev->netdev;
+	if (!netdev) {
+		return -EINVAL;
+	}
+	if (!test_bit(__NSS_GMAC_TSTAMP, &gmacdev->flags)) {
+		/* Create sysfs entries for timestamp registers */
+		nss_gmac_tstamp_sysfs_create(netdev);
+		if (nss_gmac_ts_enable(gmacdev)) {
+			netdev_dbg(netdev, "%s: Reg write error. Cannot enable Timestamping \n", __func__);
+			return -EINVAL;
+		}
+	}
+	return 0;
+}
+EXPORT_SYMBOL(nss_gmac_tstamp_enable);
 
 /**
  * @brief Register Linux platform driver.

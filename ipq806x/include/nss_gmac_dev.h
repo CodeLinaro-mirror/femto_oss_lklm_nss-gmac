@@ -1,6 +1,6 @@
 /*
  **************************************************************************
- * Copyright (c) 2013-2016, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2016, 2019, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -108,6 +108,8 @@
 #define ATH_MMD_DEVADDR_3				3
 #define ATH_MMD_DEVADDR_7				7
 #define NSS_GMAC_COMMON_DEVICE_NODE	"nss-gmac-common"
+
+#define NSS_GMAC_DEFAULT_MACID 0
 
 static const uint8_t nss_gmac_driver_string[] =
 	"NSS GMAC Driver for RTL v" NSS_GMAC_RTL_VER;

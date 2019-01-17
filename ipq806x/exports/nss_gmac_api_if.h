@@ -1,6 +1,6 @@
 /*
  **************************************************************************
- * Copyright (c) 2014-2017, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2014-2017, 2019, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -137,4 +137,5 @@ extern int nss_gmac_override_data_plane(struct net_device *netdev,
 extern void nss_gmac_restore_data_plane(struct net_device *netdev);
 extern struct net_device *nss_gmac_get_netdev_by_macid(int macid);
 extern bool nss_gmac_is_in_open_state(struct net_device *netdev);
+extern int32_t nss_gmac_tstamp_enable(void);
 #endif
