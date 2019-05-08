@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013-2018, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2019, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for any
  * purpose with or without fee is hereby granted, provided that the above
@@ -441,15 +441,8 @@ static int32_t nss_gmac_get_settings(struct net_device *netdev,
 	ecmd->advertising = phydev->advertising;
 
 	ecmd->autoneg = phydev->autoneg;
-
-	if (gmacdev->link_state == LINKDOWN) {
-		ethtool_cmd_speed_set(ecmd, SPEED_UNKNOWN);
-		ecmd->duplex = DUPLEX_UNKNOWN;
-	} else {
-		ethtool_cmd_speed_set(ecmd, phydev->speed);
-		ecmd->duplex = phydev->duplex;
-	}
-
+	ethtool_cmd_speed_set(ecmd, phydev->speed);
+	ecmd->duplex = phydev->duplex;
 	ecmd->port = PORT_TP;
 	ecmd->phy_address = gmacdev->phy_base;
 	ecmd->transceiver = XCVR_EXTERNAL;
