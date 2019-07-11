@@ -1,6 +1,6 @@
 /*
  **************************************************************************
- * Copyright (c) 2013-2017, The Linux Foundation. All rights reserved.
+ * Copyright (c) 2013-2017, 2019, The Linux Foundation. All rights reserved.
  *
  * Permission to use, copy, modify, and/or distribute this software for
  * any purpose with or without fee is hereby granted, provided that the
@@ -334,8 +334,8 @@ struct rtnl_link_stats64 *nss_gmac_get_stats64(struct net_device *netdev,
 	stats->rx_errors = gmacdev->nss_stats.rx_errors;
 	stats->rx_dropped = gmacdev->nss_stats.rx_errors;
 	stats->rx_length_errors = gmacdev->nss_stats.rx_length_errors;
-	stats->rx_over_errors = gmacdev->nss_stats.rx_overflow_errors;
-	stats->rx_crc_errors = gmacdev->nss_stats.rx_crc_errors;
+	stats->rx_over_errors = gmacdev->nss_stats.mmc_rx_overflow_errors;
+	stats->rx_crc_errors = gmacdev->nss_stats.mmc_rx_crc_errors;
 	stats->rx_frame_errors = gmacdev->nss_stats.rx_dribble_bit_errors;
 	stats->rx_fifo_errors = gmacdev->nss_stats.fifo_overflows;
 	stats->rx_missed_errors = gmacdev->nss_stats.rx_missed;
